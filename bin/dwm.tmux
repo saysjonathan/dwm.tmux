@@ -71,37 +71,27 @@ stackdown() {
   fi
 }
 
-# Move current pane to a specific window
+# Move the focused pane to a specific window
 movepane() {
   window=$1
-  newwin=0
-  
-  # Check if target window exists, create it if it doesn't
-  if ! tmux has-session -t:$window 2>/dev/null; then
-    newwin=1
-    tmux new-window -d -t:$window
-  fi
-  
-  # Move the current pane to the specified window and
-  # retile the current window
-  tmux \
-    move-pane -t:$window\; \
-    $layout
+  set -- $(tmux display -p "#{window_id} #{pane_id} #{window_index}")
+  src=$1
+  pane=$2
 
-  applypfacts
+  # Moving to the current window is a no-op
+  [ "$3" = "$window" ] && return
 
-  # Select the window where we moved the pane
-  if [ $newwin -ne 0 ]; then
-    tmux \
-      select-window -t:$window\; \
-      kill-pane -t:.0
+  # Pane ids keep a marked pane from being moved instead of the focused one
+  if tmux has-session -t ":$window" 2>/dev/null; then
+    tmux join-pane -s "$pane" -t ":$window"
   else
-    tmux select-window -t:$window
+    tmux break-pane -s "$pane" -t ":$window"
   fi
 
-  # Apply the dwm layout to the target window
-  tmux $layout
-  applypfacts
+  # Retile both windows, each with its own state
+  dst=$(tmux display -p -t "$pane" "#{window_id}")
+  [ "$dst" = "$src" ] || retile "$src"
+  retile "$dst"
 }
 
 # Increase the pfact of the focused pane
@@ -171,10 +161,12 @@ monocle() {
   fi
 }
 
-# Apply pfacts to panes in stack
+# Apply pfacts to panes in stack, in the given window or the current one
 applypfacts() {
-  [ "$monocle" -eq 1 ] && return
-  wp=$(tmux display -p "#{window_panes}")
+  # With an explicit window the caller handles monocle
+  [ $# -eq 0 ] && [ "$monocle" -eq 1 ] && return
+  t=${1:-:}
+  wp=$(tmux display -p -t "$t" "#{window_panes}")
   [ $wp -le 2 ] && return
 
   total_height=0
@@ -187,7 +179,7 @@ applypfacts() {
     total_pfact=$((total_pfact + ppfact))
     pane_data="$pane_data $index:$ppfact"
   done <<EOF
-$(tmux list-panes -F "#{pane_index} #{pane_height} #{@pfact}")
+$(tmux list-panes -t "$t" -F "#{pane_index} #{pane_height} #{@pfact}")
 EOF
 
   cmd=""
@@ -196,10 +188,23 @@ EOF
     ppfact=${pane##*:}
     height=$((ppfact * total_height / total_pfact))
     [ -n "$cmd" ] && cmd="$cmd; "
-    cmd="${cmd}resize-pane -t :.$index -y $height"
+    cmd="${cmd}resize-pane -t $t.$index -y $height"
   done
 
   tmux $cmd
+}
+
+# Tile a window by id using its own mfact and monocle state
+retile() {
+  set -- "$1" $(tmux display -p -t "$1" "#{window_id} #{?@mfact,#{@mfact},50} #{?@monocle,1,0}")
+  # display falls back to the current window when the target is gone
+  [ "$1" = "$2" ] || return 0
+
+  tmux select-layout -t "$1" main-vertical\; resize-pane -t "$1.0" -x "$3%"
+  applypfacts "$1"
+  if [ "$4" -eq 1 ]; then
+    tmux resize-pane -Z -t "$1"
+  fi
 }
 
 # Reapply the current layout
