@@ -135,6 +135,45 @@ c_pfact() {
   check "pane with pfact 9 is taller than one with 5" "yes" "$(is [ "$h1" -gt "$h2" ])"
 }
 
+c_monocle_native_zoom() {
+  fresh; T newpane; T newpane; T newpane
+  T resize-pane -Z; T monocle
+  check "prefix z then monocle" "1 1" "$(mode)"
+  T monocle
+  check "one more monocle" "0 0" "$(mode)"
+}
+
+c_monocle_mfact() {
+  fresh; T newpane; T newpane; T newpane
+  T monocle; T incmfact
+  check "monocle then incmfact" "1 1" "$(mode)"
+  T decmfact; T decmfact
+  check "then decmfact twice" "1 1" "$(mode)"
+  T monocle
+  check "one more monocle" "0 0" "$(mode)"
+  check "@mfact changes kept" "90x50" "$(T display -p -t :.0 '#{pane_width}x#{pane_height}')"
+}
+
+c_monocle_kill_pane() {
+  fresh; T newpane; T newpane; T newpane
+  T monocle; T kill-pane; T monocle
+  check "native kill-pane then monocle" "0 0" "$(mode)"
+  T monocle
+  check "one more monocle" "1 1" "$(mode)"
+}
+
+c_monocle_nextpane() {
+  fresh; T newpane; T newpane; T monocle
+  T nextpane
+  check "nextpane keeps zoom" "1 1" "$(mode)"
+  check "nextpane moves focus" "%2 %1* %0" "$(order)"
+  T prevpane
+  check "prevpane keeps zoom" "1 1" "$(mode)"
+  check "prevpane moves focus" "%2* %1 %0" "$(order)"
+  T monocle; T nextpane
+  check "nextpane when tiled stays tiled" "0 0" "$(mode)"
+}
+
 c_tile_after_monocle() {
   fresh; T newpane; T newpane; T newpane; T newpane
   T set -p -t :.1 @pfact 9; T layout; want=$(sizes)
@@ -301,6 +340,10 @@ run c_killpane "killpane and killlast"
 run c_stack "stackup and stackdown"
 run c_pfact "pfact weights the stack"
 run c_monocle "monocle and tile"
+run c_monocle_native_zoom "monocle after native zoom"
+run c_monocle_mfact "monocle survives incmfact and decmfact"
+run c_monocle_kill_pane "monocle after native kill-pane"
+run c_monocle_nextpane "nextpane and prevpane in monocle"
 run c_tile_after_monocle "tile after monocle applies pfacts"
 run c_killlast_unset "layout with killlast unset"
 run c_hook_window "pane-exited hook retiles the window that lost the pane"

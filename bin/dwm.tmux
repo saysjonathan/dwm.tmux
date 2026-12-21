@@ -46,20 +46,13 @@ killpane() {
 
 # Move focus to the next pane sequentially
 nextpane() {
-  if [ "$monocle" -eq 0 ]; then
-    tmux select-pane -t :.+
-  else
-    tmux select-pane -t :.+\; resize-pane -Z
-  fi
+  # -Z keeps the window zoomed if it is
+  tmux select-pane -Z -t :.+
 }
 
 # Move focus to the previous pane sequentially
 prevpane() {
-  if [ "$monocle" -eq 0 ]; then
-    tmux select-pane -t :.-
-  else
-    tmux select-pane -t :.-\; resize-pane -Z
-  fi
+  tmux select-pane -Z -t :.-
 }
 
 # Move the focused pane up the stack
@@ -162,17 +155,21 @@ tile() {
   retile "$window_id"
 }
 
+# Zoom window $1 if $2 is 1, unzoom it otherwise. resize-pane -Z alone toggles, which lets
+# @monocle and the zoom state drift apart after a native zoom or unzoom.
+setzoom() {
+  if [ "$2" -eq 1 ]; then
+    tmux if -F -t "$1" '#{window_zoomed_flag}' '' "resize-pane -Z -t $1"
+  else
+    tmux if -F -t "$1" '#{window_zoomed_flag}' "resize-pane -Z -t $1" ''
+  fi
+}
+
 # Toggle monocle mode, fullscreen focused pane
 monocle() {
-  if [ "$monocle" -eq 0 ]; then
-    tmux \
-      set-option -w @monocle 1\; \
-      resize-pane -Z
-  else
-    tmux \
-      set-option -w @monocle 0\; \
-      resize-pane -Z
-  fi
+  monocle=$((1 - monocle))
+  tmux set-option -w -t "$window_id" @monocle $monocle
+  setzoom "$window_id" $monocle
 }
 
 # Apply pfacts to panes in stack, in the given window or the current one
@@ -216,9 +213,7 @@ retile() {
 
   tmux select-layout -t "$1" main-vertical\; resize-pane -t "$1.0" -x "$3%"
   applypfacts "$1"
-  if [ "$4" -eq 1 ]; then
-    tmux resize-pane -Z -t "$1"
-  fi
+  setzoom "$1" "$4"
 }
 
 # Reapply the layout of the given window, or of the current one
@@ -233,6 +228,8 @@ incmfact() {
     tmux \
       set-option -w @mfact $fact\; \
       resize-pane -t :.0 -x ${fact}%
+    # resize-pane unzooms the window
+    [ "$monocle" -eq 0 ] || setzoom "$window_id" 1
   fi
 }
 
@@ -243,6 +240,8 @@ decmfact() {
     tmux \
       set-option -w @mfact $fact\; \
       resize-pane -t :.0 -x ${fact}%
+    # resize-pane unzooms the window
+    [ "$monocle" -eq 0 ] || setzoom "$window_id" 1
   fi
 }
 
