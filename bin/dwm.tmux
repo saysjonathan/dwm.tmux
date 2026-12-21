@@ -285,7 +285,12 @@ killwindow() {
 
 # Display a floating pane popup in the current directory
 popup() {
-  tmux display-popup -E -d "#{pane_current_path}"
+  # Pass only the size and position options that are set; != keeps a value of 0
+  tmux display-popup -E -d "#{pane_current_path}" $(tmux display -p \
+    "#{?#{!=:#{@popup-width},},-w #{@popup-width},} \
+#{?#{!=:#{@popup-height},},-h #{@popup-height},} \
+#{?#{!=:#{@popup-x},},-x #{@popup-x},} \
+#{?#{!=:#{@popup-y},},-y #{@popup-y},}")
   return 0
 }
 

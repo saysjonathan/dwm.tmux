@@ -81,6 +81,8 @@ Also defined are global options to tweak behavior:
 - `killlast` If value is greater than `0`, kill pane even if it is the last pane in a window
 - `monocle` Tracks active layout mode; 0 for tile, 1 for monocle. Set automatically but can be read to inspect current state.
 - `pfact` Per-pane stack size factor, scale 1-9, default 5. Higher values give the pane more relative height in the stack
+- `@popup-width`, `@popup-height` Size of the `popup`, in columns/rows or as a percentage, default `80%`
+- `@popup-x`, `@popup-y` Position of the `popup`, default `C` (centred). Accepts the values `display-popup` takes for `-x` and `-y`
 
 ### Customizations
 Keybindings and default values can be set in a configuration file. When using TPM, these must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`.
@@ -91,6 +93,7 @@ Examples:
 setenv -g killlast 1 # kill pane even if it's the last
 set-option -wg @mfact 60
 set-option -wg @pfact 4
+set-option -g @popup-width 90%
 bind -n M-q killpane
 bind -n M-w newpanecurdir
 ```

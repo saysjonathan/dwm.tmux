@@ -12,6 +12,10 @@ setenv -g killlast 0 # Toggle killing last pane
 set-option -wg @mfact 50   # Main pane area factor
 set-option -wg @monocle 0
 set-option -wg @pfact 5 # default pane factor, scale 1-9
+set-option -g @popup-width 80%
+set-option -g @popup-height 80%
+set-option -g @popup-x C
+set-option -g @popup-y C
 
 set -g command-alias[100] newpane='run-shell "#{@dwm-tmux-bin} newpane"'
 set -g command-alias[101] newpanecurdir='run-shell "#{@dwm-tmux-bin} newpanecurdir"'
