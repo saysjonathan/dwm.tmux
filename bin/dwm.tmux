@@ -4,7 +4,7 @@
 newpane() {
   # -b puts the new pane first; no swap, so a marked pane is not involved
   tmux \
-    split-window -b -t :.0\; \
+    split-window -b -t ":.$base"\; \
     $layout
 
   applypfacts
@@ -13,7 +13,7 @@ newpane() {
 # Create a new pane in the current directory in the current window
 newpanecurdir() {
   tmux \
-    split-window -b -t :.0 -c "#{pane_current_path}"\; \
+    split-window -b -t ":.$base" -c "#{pane_current_path}"\; \
     $layout
 
   applypfacts
@@ -24,7 +24,7 @@ newpaneaside() {
   # Even out the stack first, a low pfact can leave the last pane too short to split
   tmux \
     select-layout main-vertical\; \
-    split-window -t :.$((window_panes - 1))
+    split-window -t ":.$last"
 
   # Separate call so the layout is restored even if the split fails
   tmux $layout
@@ -39,7 +39,7 @@ killpane() {
   else
     # Only kill the last pane if $killlast is set
     if [ $killlast -ne 0 ]; then
-      tmux kill-window
+      killwindow
     fi
   fi
 }
@@ -57,8 +57,8 @@ prevpane() {
 
 # Move the focused pane up the stack
 stackup() {
-  # Guard against moving panes 0 or 1
-  if [ "$pane_index" -gt 1 ]; then
+  # Guard against moving main or the top of the stack
+  if [ "$pane_index" -gt "$top" ]; then
     tmux swap-pane -U\; $layout
     applypfacts
   fi
@@ -66,8 +66,8 @@ stackup() {
 
 # Move the focused pane down the stack
 stackdown() {
-  # Guard against moving the last pane or pane 0
-  if [ "$pane_index" -lt $((window_panes - 1)) ] && [ "$pane_index" -ge 1 ]; then
+  # Guard against moving the last pane or main
+  if [ "$pane_index" -lt "$last" ] && [ "$pane_index" -ge "$top" ]; then
     tmux swap-pane -D\; $layout
     applypfacts
   fi
@@ -124,13 +124,13 @@ resetpfact() {
 
 # Rotate the panes in the current window counterclockwise
 rotateccw() {
-  tmux rotate-window -U\; select-pane -t 0\; $layout
+  tmux rotate-window -U\; select-pane -t ":.$base"\; $layout
   applypfacts
 }
 
 # Rotate the panes in the current window clockwise
 rotatecw() {
-  tmux rotate-window -D\; select-pane -t 0\; $layout
+  tmux rotate-window -D\; select-pane -t ":.$base"\; $layout
   applypfacts
 }
 
@@ -184,8 +184,10 @@ applypfacts() {
   total_pfact=0
   pane_data=""
 
+  first=1
   while read -r index height ppfact; do
-    [ "$index" -eq 0 ] && continue
+    # Panes are listed in index order, main first
+    if [ $first -eq 1 ]; then first=0; continue; fi
     total_height=$((total_height + height))
     total_pfact=$((total_pfact + ppfact))
     pane_data="$pane_data $index:$ppfact"
@@ -207,11 +209,12 @@ EOF
 
 # Tile a window by id using its own mfact and monocle state
 retile() {
-  set -- "$1" $(tmux display -p -t "$1" "#{window_id} #{?@mfact,#{@mfact},50} #{?@monocle,1,0}")
+  set -- "$1" $(tmux display -p -t "$1" \
+    "#{window_id} #{?@mfact,#{@mfact},50} #{?@monocle,1,0} #{pane-base-index}")
   # display falls back to the current window when the target is gone
   [ "$1" = "$2" ] || return 0
 
-  tmux select-layout -t "$1" main-vertical\; resize-pane -t "$1.0" -x "$3%"
+  tmux select-layout -t "$1" main-vertical\; resize-pane -t "$1.$5" -x "$3%"
   applypfacts "$1"
   setzoom "$1" "$4"
 }
@@ -227,7 +230,7 @@ incmfact() {
   if [ $fact -le 95 ]; then
     tmux \
       set-option -w @mfact $fact\; \
-      resize-pane -t :.0 -x ${fact}%
+      resize-pane -t ":.$base" -x ${fact}%
     # resize-pane unzooms the window
     [ "$monocle" -eq 0 ] || setzoom "$window_id" 1
   fi
@@ -239,7 +242,7 @@ decmfact() {
   if [ $fact -ge 5 ]; then
     tmux \
       set-option -w @mfact $fact\; \
-      resize-pane -t :.0 -x ${fact}%
+      resize-pane -t ":.$base" -x ${fact}%
     # resize-pane unzooms the window
     [ "$monocle" -eq 0 ] || setzoom "$window_id" 1
   fi
@@ -256,21 +259,13 @@ newwindow() {
   tmux new-window -c "#{pane_current_path}" -n ""
 }
 
-# Delete the current window
+# Delete the current window and close the gap in window indices
 killwindow() {
-  current_index=$(tmux display-message -p '#I')
-  window_count=$(tmux display-message -p '#{session_windows}')
-  tmux kill-window
-  
-  # If this wasn't the last window, we need to reorder
-  if [ "$window_count" -gt 1 ]; then
-    # Start at the first window that needs to be moved (the one after the deleted window)
-    # and continue through all remaining windows
-    i=$((current_index + 1))
-    while [ $i -lt $window_count ]; do
-      tmux move-window -s:$i -t:$((i-1))
-      i=$((i + 1))
-    done
+  if [ "$session_windows" -gt 1 ]; then
+    tmux kill-window\; move-window -r
+  else
+    # The session ends with its last window; move-window -r would act on another session
+    tmux kill-window
   fi
 }
 
@@ -302,19 +297,25 @@ args=$@
 # @killlast falls back to the killlast environment variable of earlier versions
 set -- $(tmux display -p "#{window_panes} #{pane_index} \
 #{?#{!=:#{@killlast},},#{@killlast},#{?killlast,#{killlast},0}} \
-#{?@mfact,#{@mfact},50} #{?@monocle,1,0} #{window_id}")
+#{?@mfact,#{@mfact},50} #{?@monocle,1,0} #{window_id} #{pane-base-index} #{session_windows}")
 window_panes=$1
 pane_index=$2
 killlast=${3:-0}
 mfact=${4:-50}
 monocle=${5:-0}
 window_id=$6
+session_windows=$8
+
+# Pane indices start at pane-base-index: main, top of the stack, last pane
+base=$7
+top=$((base + 1))
+last=$((base + window_panes - 1))
 
 # Specify the correct layout depending on the mode
 if [ "$monocle" -eq 1 ]; then
-  layout="select-layout main-vertical; resize-pane -t :.0 -x ${mfact}%; resize-pane -Z"
+  layout="select-layout main-vertical; resize-pane -t :.$base -x ${mfact}%; resize-pane -Z"
 else
-  layout="select-layout main-vertical; resize-pane -t :.0 -x ${mfact}%"
+  layout="select-layout main-vertical; resize-pane -t :.$base -x ${mfact}%"
 fi
 
 case $command in

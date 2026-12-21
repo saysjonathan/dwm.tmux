@@ -60,7 +60,7 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `incmfact` `Meta-l` Increase the main pane space factor
 - `window[0-9]` `Meta-[0-9]` Select the target window by ID
 - `newwindow` `Meta-N` Create a new window starting in the same directory as the current pane
-- `killwindow` `Meta-X` Delete the current active window
+- `killwindow` `Meta-X` Delete the current active window and renumber the remaining windows to close the gap. Windows closed any other way (a shell exiting, tmux's own `kill-window`) keep their numbers; set tmux's `renumber-windows on` to renumber those too
 - `popupcurdir` `Meta-p` Display a floating pane popup in the current pane's directory
 - `incpfact` `Meta-.` Increase the size of the focused pane in the stack, relative to the other panes
 - `decpfact` `Meta-,` Decrease the size of the focused pane in the stack, relative to the other panes

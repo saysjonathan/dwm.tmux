@@ -235,6 +235,40 @@ c_monocle() {
   T monocle; T tile; check "tile leaves monocle" "0 0" "$(mode)"
 }
 
+# Plugin commands on a fresh server with the given pane-base-index; prints the results.
+# Panes are addressed by id so the sequence is the same whatever the index base.
+base_sequence() {
+  T kill-server 2>/dev/null
+  T -f /dev/null start-server \; set -wg pane-base-index "$1" \; \
+    new-session -d -s t -x 200 -y 50 cat
+  T set -g default-command cat; load
+  T newpane; T newpanecurdir; T newpaneaside; T newpane
+  echo "new: $(order) $(sizes)"
+  T set -p -t %1 @pfact 9; T layout
+  echo "pfact: $(sizes)"
+  T select-pane -t %2; T stackdown; T stackup; T stackup
+  echo "stack: $(order)"
+  T select-pane -t %0; T stackup
+  echo "stackup at top: $(order)"
+  T incmfact; T decmfact; T decmfact
+  echo "mfact: $(sizes)"
+  T rotatecw; T rotateccw; T rotateccw
+  echo "rotate: $(order) $(sizes)"
+  T zoom
+  echo "zoom: $(order)"
+  T monocle; T newpane; T tile
+  echo "monocle, newpane, tile: $(mode) $(order) $(sizes)"
+  T killpane
+  echo "killpane: $(order) $(sizes)"
+  T movepane1
+  echo "movepane: $(windows) / $(sizes :0) / $(order :1)"
+}
+
+c_pane_base_index() {
+  want=$(base_sequence 0); got=$(base_sequence 1)
+  check "same results under pane-base-index 0 and 1" "$want" "$got"
+}
+
 # --- zoom -------------------------------------------------------------------------------
 
 c_zoom_stack() {
@@ -321,6 +355,33 @@ c_newwindow() {
   check "empty name, pane's directory" "[] /usr" "$(T display -p '[#{window_name}] #{pane_current_path}')"
 }
 
+c_killwindow() {
+  fresh; T new-window cat; T new-window -t :7 cat; T select-window -t :1; T killwindow
+  check "0 1 7 minus 1" "0 1" "$(windows)"
+  fresh; T new-window -t :3 cat; T new-window -t :5 cat; T select-window -t :0; T killwindow
+  check "0 3 5 minus 0" "0 1" "$(windows)"
+  T kill-server
+  T -f /dev/null start-server \; set -g base-index 1 \; new-session -d -s t -x 200 -y 50 cat
+  T set -g default-command cat; load
+  T new-window cat; T new-window cat; T select-window -t :1; T killwindow
+  check "1 2 3 minus 1 with base-index 1" "1 2" "$(windows)"
+}
+
+c_killwindow_last() {
+  fresh; T new-window -t :5 cat; T new-session -d -s u cat
+  # Without a client, the most recently created session is the current one
+  check "precondition: u is current" "u" "$(T display -p '#{session_name}')"
+  T killwindow
+  check "session u gone" "t" "$(T list-sessions -F '#{session_name}')"
+  check "session t not renumbered" "0 5" "$(T list-windows -t t -F '#{window_index}' | join)"
+}
+
+c_killpane_killlast_compacts() {
+  fresh; T set -g @killlast 1; T new-window cat; T new-window cat; T select-window -t :1
+  T killpane
+  check "window renumbered after killing its last pane" "0 1" "$(windows)"
+}
+
 c_reorderwindows() {
   fresh; T new-window -t :3 cat; T new-window -t :5 cat; T reorderwindows
   check "indices compacted" "0 1 2" "$(windows)"
@@ -402,6 +463,7 @@ run c_monocle_nextpane "nextpane and prevpane in monocle"
 run c_tile_after_monocle "tile after monocle applies pfacts"
 run c_killlast_unset "layout with killlast unset"
 run c_hook_window "pane-exited hook retiles the window that lost the pane"
+run c_pane_base_index "pane-base-index 1"
 run c_zoom_stack "zoom from the stack"
 run c_zoom_main "zoom with main focused"
 run c_zoom_marked "zoom with a marked pane"
@@ -414,6 +476,9 @@ run c_movepane_new_window "movepane to a missing window"
 run c_movepane_current_window "movepane to the current window"
 run c_window_select "window N"
 run c_newwindow "newwindow"
+run c_killwindow "killwindow compacts window indices"
+run c_killwindow_last "killwindow on the session's last window"
+run c_killpane_killlast_compacts "killpane with @killlast compacts window indices"
 run c_reorderwindows "reorderwindows"
 run c_popup_options "popup options"
 run c_popup_builtin "tmux's own popup is not shadowed"
