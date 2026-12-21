@@ -99,6 +99,12 @@ c_bindings() {
   check "M-[ and M-] unbound" "/" "$(binding 'M-[')/$(binding 'M-]')"
 }
 
+c_usage() {
+  out=$("$R/bin/dwm.tmux" 2>&1); rc=$?
+  check "no command is an error" "yes" "$(is [ $rc -ne 0 ])"
+  check "usage names the script" "usage: dwm.tmux command" "$out"
+}
+
 c_user_hook() {
   server; T set-hook -g pane-exited 'display-message "user hook"'; load
   case $(T show-hooks -g pane-exited) in *'user hook'*) got=yes;; *) got=no;; esac
@@ -310,6 +316,13 @@ c_native_layout() {
   T incmfact; want=$(sizes)
   T select-layout main-vertical
   check "same after incmfact" "$want" "$(sizes)"
+}
+
+c_resetpfact() {
+  fresh; T set -wg @pfact 4; T newpane; T newpane; T newpane
+  T select-pane -t :.1; T incpfact; T incpfact; T resetpfact
+  check "pane option removed" "" "$(T show -pqv -t :.1 @pfact)"
+  check "pane follows the changed default" "4" "$(T display -p -t :.1 '#{@pfact}')"
 }
 
 c_monocle() {
@@ -530,6 +543,7 @@ echo "# $(tmux -V), $(uname -s)"
 run c_tpm_glob "TPM: only the entry point is a *.tmux file"
 run c_tpm_entry "TPM: entry point loads the plugin"
 run c_bindings "default key bindings"
+run c_usage "usage without a command"
 run c_user_hook "user pane-exited hook survives loading"
 run c_environment "no environment variables"
 run c_options_before_loading "options set before loading survive"
@@ -546,6 +560,7 @@ run c_pfact_equal "equal pfacts give tmux's own heights"
 run c_pfact_proportion "pfacts within one line of exact"
 run c_pfact_floating "pfacts leave floating panes alone"
 run c_native_layout "layout matches tmux's own main-vertical"
+run c_resetpfact "resetpfact returns to the default"
 run c_monocle "monocle and tile"
 run c_monocle_native_zoom "monocle after native zoom"
 run c_monocle_mfact "monocle survives incmfact and decmfact"

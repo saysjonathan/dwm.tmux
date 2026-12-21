@@ -2,23 +2,23 @@ PREFIX=/usr/local
 BINDIR=${PREFIX}/bin
 LIBDIR=${PREFIX}/lib
 
-.PHONY: install bin lib test
+.PHONY: install dirs bin lib test uninstall
 
 install: dirs bin lib
 
 dirs:
-	install -d ${BINDIR} ${LIBDIR}
+	install -d ${DESTDIR}${BINDIR} ${DESTDIR}${LIBDIR}
 
 lib:
-	cp lib/* ${LIBDIR}/
+	cp lib/* ${DESTDIR}${LIBDIR}/
 
 bin:
-	cp bin/* ${BINDIR}/
+	cp bin/* ${DESTDIR}${BINDIR}/
 
 test:
 	sh test/run.sh
 
 uninstall:
-	rm ${BINDIR}/dwm.tmux
-	rm ${LIBDIR}/dwm.tmux
+	rm -f ${DESTDIR}${BINDIR}/dwm.tmux
+	rm -f ${DESTDIR}${LIBDIR}/dwm.tmux
 

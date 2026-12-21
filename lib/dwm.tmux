@@ -2,12 +2,13 @@
 # this file contains aliases, hooks, and bindings for dwm.tmux
 # sourced by the TPM entry point or by the user via source-file
 
-# if run from TPM entry point, set the bin name
+# The TPM entry point sets @dwm-tmux-bin before sourcing this file; a manual install
+# finds dwm.tmux on PATH
 %if "#{==:#{@dwm-tmux-bin},}"
 set-option -g @dwm-tmux-bin dwm.tmux
 %endif
 
-set-option -g @dwm-tmux-version 0.2.0
+set-option -g @dwm-tmux-version 0.3.0
 
 # Defaults; -o keeps a value the user set before loading the plugin.
 # @killlast has no default: unset, the killlast environment variable is still read.
@@ -19,6 +20,7 @@ set-option -goq @popup-height 80%
 set-option -goq @popup-x C
 set-option -goq @popup-y C
 
+# The plugin's aliases use indexes 100-143, clear of tmux's own at the start of the array
 set -g command-alias[100] newpane='run-shell "#{@dwm-tmux-bin} newpane"'
 set -g command-alias[101] newpanecurdir='run-shell "#{@dwm-tmux-bin} newpanecurdir"'
 set -g command-alias[102] killpane='run-shell "#{@dwm-tmux-bin} killpane"'

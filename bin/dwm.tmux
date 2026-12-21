@@ -109,7 +109,8 @@ decpfact() {
 
 # Reset the pfact of the focused pane
 resetpfact() {
-  tmux set-option -p @pfact 5
+  # Unset, so the pane follows the window or global default
+  tmux set-option -pu @pfact
   applypfacts
 }
 
@@ -274,8 +275,8 @@ popup() {
 
 # Exit if no command is provided
 if [ $# -lt 1 ]; then
-  echo "dwm.tmux.sh [command]"
-  exit
+  echo "usage: dwm.tmux command"
+  exit 1
 fi
 
 command=$1;shift

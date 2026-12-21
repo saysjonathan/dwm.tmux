@@ -46,7 +46,7 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `newpane` `Meta-n` Create a new pane and place it in the Main pane
 - `newpanecurdir` `Meta-w` Create a new pane starting in the same directory and place it in the Main pane
 - `killpane` `Meta-c` Close the current pane. If the pane is in the Main pane, close the pane and promote the first pane in the stack to the Main pane
-- `movepane[0-9]` `Meta-Shift-[0-9]` Move the current pane to the specified window
+- `movepane[0-9]` `Meta-Shift-[0-9]` Move the current pane to the specified window. The keys are the shifted digits of a US layout (`Meta-)`, `Meta-!`, `Meta-@` … `Meta-(`); on other layouts, rebind them
 - `nextpane` `Meta-j` Select the next pane (clockwise); swaps fullscreen pane in monocle mode
 - `prevpane` `Meta-k` Select the previous pane (counterclockwise); swaps fullscreen pane in monocle mode
 - `stackdown` `Meta-J` Move focused pane down the stack
@@ -59,30 +59,34 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `decmfact` `Meta-h` Decrease the main pane space factor
 - `incmfact` `Meta-l` Increase the main pane space factor
 - `window[0-9]` `Meta-[0-9]` Select the target window by ID
-- `newwindow` `Meta-N` Create a new window starting in the same directory as the current pane
+- `newwindow` `Meta-N` Create a new window starting in the same directory as the current pane. The window gets an empty name, which also turns off `automatic-rename` for it
 - `killwindow` `Meta-X` Delete the current active window and renumber the remaining windows to close the gap. Windows closed any other way (a shell exiting, tmux's own `kill-window`) keep their numbers; set tmux's `renumber-windows on` to renumber those too
 - `popupcurdir` `Meta-p` Display a floating pane popup in the current pane's directory
 - `incpfact` `Meta-.` Increase the size of the focused pane in the stack, relative to the other panes
 - `decpfact` `Meta-,` Decrease the size of the focused pane in the stack, relative to the other panes
 - `resetpfact` `Meta-=` Reset the pfact of the focused pane
 
-Additional keybindings for window cycling are also included:
+Additional keybindings for tmux's own commands are also included:
 - `Meta-{` Previous window
 - `Meta-}` Next window
+- ``Meta-` `` Last window
+- `Meta-b` Toggle the status line
 
 The following command aliases have no default keybinding:
 
 - `newpaneaside` Create a new pane at the bottom of the stack, leaving the Main pane in place
 - `reorderwindows` Renumber windows sequentially, closing gaps in window indices
+- `layout` Reapply the layout to the current window
+- `float` Older name for `monocle`, kept for compatibility
 
-Also defined are global options to tweak behavior:
+Also defined are options to tweak behavior:
 
-- `mfact` Main pane space factor, the size of the main pane as a percentage of total window size
+- `@mfact` Window option: size of the main pane as a percentage of the window width, default `50`
 - `@killlast` If value is greater than `0`, kill pane even if it is the last pane in a window. The `killlast` environment variable of earlier versions is still read when `@killlast` is unset
-- `monocle` Tracks active layout mode; 0 for tile, 1 for monocle. Set automatically but can be read to inspect current state.
-- `pfact` Per-pane stack size factor, scale 1-9, default 5. Higher values give the pane more relative height in the stack
-- `@popup-width`, `@popup-height` Size of the `popup`, in columns/rows or as a percentage, default `80%`
-- `@popup-x`, `@popup-y` Position of the `popup`, default `C` (centred). Accepts the values `display-popup` takes for `-x` and `-y`
+- `@monocle` Window option tracking the layout mode; 0 for tile, 1 for monocle. Set automatically but can be read to inspect current state, for example in a status line: `#{?#{@monocle},[M],[]=}`
+- `@pfact` Pane option, stack size factor on a scale of 1-9, with a window-global default of `5`. Higher values give the pane more relative height in the stack. It has no visible effect while the stack holds a single pane, or on the Main pane until that pane moves into the stack
+- `@popup-width`, `@popup-height` Size of the `popupcurdir` popup, in columns/rows or as a percentage, default `80%`
+- `@popup-x`, `@popup-y` Position of the `popupcurdir` popup, default `C` (centred). Accepts the values `display-popup` takes for `-x` and `-y`
 
 ### Customizations
 Keybindings and default values can be set in a configuration file. When using TPM, keybindings must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`; options can be set before or after it.
@@ -98,6 +102,8 @@ bind -n M-q killpane
 bind -n M-w newpanecurdir
 ```
 
+The default bindings are in tmux's root table and take no prefix, so programs running in a pane never receive those keys. Several are also readline and Emacs bindings, among them `Meta-b`, `Meta-.`, `Meta-c`, `Meta-l`, `Meta-t`, `Meta-<`, `Meta->` and `Meta-0`–`Meta-9`. To hand a key back, unbind it after the plugin loads, for example `unbind -n M-b`.
+
 ## Details
 
 Similar to dwm, windows are always organized as follows:
@@ -112,4 +118,4 @@ Similar to dwm, windows are always organized as follows:
  ====================================
 ```
 
-A large Main pane is placed on the left side of the screen while a stack of smaller panes is placed on the right. The Main pane is always pane 0, while the stack of panes is numbered sequentially in ascending order.
+A large Main pane is placed on the left side of the screen while a stack of smaller panes is placed on the right. The Main pane is always the first pane (0, or 1 with `pane-base-index 1`), while the stack of panes is numbered sequentially in ascending order.
