@@ -55,7 +55,7 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `rotatecw` `Meta->` Rotate panes clockwise
 - `tile` `Meta-t` Return to tiled layout, exiting monocle if active
 - `monocle` `Meta-Space` Toggle monocle mode (fullscreen current pane)
-- `zoom` `Meta-Enter` Place selected pane in the Main pane
+- `zoom` `Meta-Enter` Move the focused pane to the Main pane, shifting the others down the stack. If the Main pane is focused, promote the top of the stack
 - `decmfact` `Meta-h` Decrease the main pane space factor
 - `incmfact` `Meta-l` Increase the main pane space factor
 - `window[0-9]` `Meta-[0-9]` Select the target window by ID

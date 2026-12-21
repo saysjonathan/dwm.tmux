@@ -144,9 +144,18 @@ rotatecw() {
   applypfacts
 }
 
-# Promote focused pane to main
+# Move the focused pane to main, the others shift down the stack.
+# With main focused, promote the top of the stack instead.
 zoom() {
-  tmux swap-pane -s :. -t :.0\; select-pane -t :.0\; $layout
+  [ "$window_panes" -gt 1 ] || return 0
+
+  # Pane ids keep a marked pane from being moved instead of the focused one
+  set -- $(tmux display -p "#{pane_id}") $(tmux list-panes -F "#{pane_id}")
+  pane=$1
+  main=$2
+  [ "$pane" = "$main" ] && pane=$3
+
+  tmux move-pane -b -s "$pane" -t "$main"\; $layout
   applypfacts
 }
 
