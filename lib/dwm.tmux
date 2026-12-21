@@ -55,6 +55,7 @@ set -g command-alias[138] stackdown='run-shell "#{@dwm-tmux-bin} stackdown"'
 set -g command-alias[139] incpfact='run-shell "#{@dwm-tmux-bin} incpfact"'
 set -g command-alias[140] decpfact='run-shell "#{@dwm-tmux-bin} decpfact"'
 set -g command-alias[141] resetpfact='run-shell "#{@dwm-tmux-bin} resetpfact"'
+set -g command-alias[142] newpaneaside='run-shell "#{@dwm-tmux-bin} newpaneaside"'
 
 set-hook -g pane-exited 'run-shell "#{@dwm-tmux-bin} layout"'
 

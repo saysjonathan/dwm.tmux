@@ -22,6 +22,18 @@ newpanecurdir() {
   applypfacts
 }
 
+# Create a new pane at the bottom of the stack
+newpaneaside() {
+  # Even out the stack first, a low pfact can leave the last pane too short to split
+  tmux \
+    select-layout main-vertical\; \
+    split-window -t :.$((window_panes - 1))
+
+  # Separate call so the layout is restored even if the split fails
+  tmux $layout
+  applypfacts
+}
+
 # Kill the focused pane
 killpane() {
   if [ $window_panes -gt 1 ]; then
@@ -298,6 +310,7 @@ fi
 case $command in
   newpane) newpane;;
   newpanecurdir) newpanecurdir;;
+  newpaneaside) newpaneaside;;
   killpane) killpane;;
   nextpane) nextpane;;
   prevpane) prevpane;;

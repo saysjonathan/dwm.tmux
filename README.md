@@ -70,6 +70,10 @@ Additional keybindings for window cycling are also included:
 - `Meta-[` Previous window
 - `Meta-]` Next window
 
+The following command aliases have no default keybinding:
+
+- `newpaneaside` Create a new pane at the bottom of the stack, leaving the Main pane in place
+
 Also defined are global options to tweak behavior:
 
 - `mfact` Main pane space factor, the size of the main pane as a percentage of total window size
