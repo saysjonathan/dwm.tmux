@@ -65,6 +65,9 @@ check() {
   failed=1
 }
 
+# Ends the current case as skipped
+skip() { echo "$1"; exit 77; }
+
 # yes if the shell condition holds
 is() { if "$@"; then echo yes; else echo no; fi; }
 
@@ -226,6 +229,56 @@ c_hook_window() {
   check "pane exited" "3" "$(panes :0)"
   check "window that lost the pane is retiled" "100" "$(T display -p -t :0.0 '#{pane_width}')"
   check "current window is left alone" "30" "$(T display -p -t :1.0 '#{pane_width}')"
+}
+
+# tmux's own heights for the current panes: main-vertical with main at 50%, tiled panes only
+native_sizes() {
+  T select-layout main-vertical; T resize-pane -t :.0 -x 50%
+  T list-panes -F '#{?pane_floating_flag,,#{pane_width}x#{pane_height}}' | grep . | join
+}
+
+c_pfact_equal() {
+  fresh; T newpane; T newpane; T newpane; T newpane; got=$(sizes)
+  check "equal pfacts give tmux's own heights" "$(native_sizes)" "$got"
+  fresh; T set -g pane-border-status top; T newpane; T newpane; T newpane; T newpane; got=$(sizes)
+  check "same with pane-border-status top" "$(native_sizes)" "$got"
+}
+
+# Tiled stack panes more than one line away from their exact share, as index:height, or "none"
+off_share() {
+  T list-panes -F '#{?pane_floating_flag,1,0} #{pane_index} #{pane_height} #{@pfact}' |
+    grep '^0 ' | cut -d' ' -f2- | {
+    read -r _; total=0 sum=0 rows=
+    while read -r i h f; do total=$((total + h)); sum=$((sum + f)); rows="$rows $i:$h:$f"; done
+    off=
+    for r in $rows; do
+      i=${r%%:*}; r=${r#*:}; h=${r%%:*}; f=${r#*:}
+      d=$((h * sum - total * f)); [ $d -lt 0 ] && d=$((-d))
+      [ $d -ge "$sum" ] && off="$off $i:$h"
+    done
+    echo "${off:- none}" | sed 's/^ //'
+  }
+}
+
+c_pfact_proportion() {
+  fresh; T newpane; T newpane; T newpane; T newpane
+  T set -p -t :.1 @pfact 9; T layout
+  check "pfacts 9 5 5 5: every pane within one line" "none" "$(off_share)"
+  T set -p -t :.3 @pfact 2; T layout
+  check "pfacts 9 5 2 5: every pane within one line" "none" "$(off_share)"
+}
+
+c_pfact_floating() {
+  T list-commands new-pane >/dev/null 2>&1 || skip "floating panes need tmux 3.7"
+  fresh; T newpane; T newpane; T new-pane cat
+  float=$(T display -p '#{pane_id}'); fmt='#{pane_width}x#{pane_height}@#{pane_left},#{pane_top}'
+  before=$(T display -p -t "$float" "$fmt")
+  T newpane; T set -p -t :.1 @pfact 9; T layout
+  check "floating pane untouched" "$before" "$(T display -p -t "$float" "$fmt")"
+  check "tiled stack within one line of exact" "none" "$(off_share)"
+  T set -p -t :.1 @pfact 5; T layout
+  got=$(T list-panes -F '#{?pane_floating_flag,,#{pane_width}x#{pane_height}}' | grep . | join)
+  check "tiled panes get tmux's own heights" "$(native_sizes)" "$got"
 }
 
 c_monocle() {
@@ -419,7 +472,7 @@ c_popup_builtin() {
 
 # --- Runner -----------------------------------------------------------------------------
 
-n=0 passed=0 failures=0
+n=0 passed=0 failures=0 skipped=0
 
 # run FUNCTION DESCRIPTION
 run() {
@@ -431,11 +484,12 @@ run() {
     [ $match -eq 1 ] || return 0
   fi
   n=$((n + 1))
-  if (failed=0; "$1"; exit $failed) >"$TMPD/out" 2>&1; then
-    passed=$((passed + 1)); echo "ok $n - $2"
-  else
-    failures=$((failures + 1)); echo "not ok $n - $2"; cat "$TMPD/out"
-  fi
+  (failed=0; "$1"; exit $failed) >"$TMPD/out" 2>&1
+  case $? in
+    0) passed=$((passed + 1)); echo "ok $n - $2";;
+    77) skipped=$((skipped + 1)); echo "ok $n - $2 # SKIP $(cat "$TMPD/out")";;
+    *) failures=$((failures + 1)); echo "not ok $n - $2"; cat "$TMPD/out";;
+  esac
 }
 
 filter="$*"
@@ -455,6 +509,9 @@ run c_killpane "killpane and killlast"
 run c_killlast_option "@killlast"
 run c_stack "stackup and stackdown"
 run c_pfact "pfact weights the stack"
+run c_pfact_equal "equal pfacts give tmux's own heights"
+run c_pfact_proportion "pfacts within one line of exact"
+run c_pfact_floating "pfacts leave floating panes alone"
 run c_monocle "monocle and tile"
 run c_monocle_native_zoom "monocle after native zoom"
 run c_monocle_mfact "monocle survives incmfact and decmfact"
@@ -483,5 +540,5 @@ run c_reorderwindows "reorderwindows"
 run c_popup_options "popup options"
 run c_popup_builtin "tmux's own popup is not shadowed"
 
-echo "# $passed passed, $failures failed"
+echo "# $passed passed, $failures failed, $skipped skipped"
 [ $failures -eq 0 ]

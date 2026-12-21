@@ -177,31 +177,35 @@ applypfacts() {
   # With an explicit window the caller handles monocle
   [ $# -eq 0 ] && [ "$monocle" -eq 1 ] && return
   t=${1:-:}
-  wp=$(tmux display -p -t "$t" "#{window_panes}")
-  [ $wp -le 2 ] && return
 
-  total_height=0
-  total_pfact=0
-  pane_data=""
-
-  first=1
-  while read -r index height ppfact; do
+  stack="" total=0 sum=0 equal=1 prev="" seen_main=0
+  while read -r float index height ppfact; do
+    # Floating panes (tmux 3.7+) are not part of the layout
+    [ "$float" = 1 ] && continue
     # Panes are listed in index order, main first
-    if [ $first -eq 1 ]; then first=0; continue; fi
-    total_height=$((total_height + height))
-    total_pfact=$((total_pfact + ppfact))
-    pane_data="$pane_data $index:$ppfact"
+    if [ $seen_main -eq 0 ]; then seen_main=1; continue; fi
+    total=$((total + height))
+    sum=$((sum + ppfact))
+    [ -n "$prev" ] && [ "$ppfact" != "$prev" ] && equal=0
+    prev=$ppfact
+    stack="$stack $index:$ppfact"
   done <<EOF
-$(tmux list-panes -t "$t" -F "#{pane_index} #{pane_height} #{@pfact}")
+$(tmux list-panes -t "$t" -F "#{?pane_floating_flag,1,0} #{pane_index} #{pane_height} #{@pfact}")
 EOF
 
-  cmd=""
-  for pane in $pane_data; do
-    index=${pane%%:*}
-    ppfact=${pane##*:}
-    height=$((ppfact * total_height / total_pfact))
+  # Equal pfacts keep the heights select-layout gave
+  [ $equal -eq 1 ] && return
+
+  # Heights from cumulative edges, so rounding never adds up past the stack;
+  # the last pane takes what is left
+  cmd="" acc=0 edge=0
+  for pane in $stack; do
+    acc=$((acc + ${pane##*:}))
+    [ $acc -eq $sum ] && break
+    top_edge=$edge
+    edge=$((total * acc / sum))
     [ -n "$cmd" ] && cmd="$cmd; "
-    cmd="${cmd}resize-pane -t $t.$index -y $height"
+    cmd="${cmd}resize-pane -t $t.${pane%%:*} -y $((edge - top_edge))"
   done
 
   tmux $cmd
