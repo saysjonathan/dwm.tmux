@@ -62,7 +62,7 @@ set -g command-alias[141] resetpfact='run-shell "#{@dwm-tmux-bin} resetpfact"'
 set -g command-alias[142] newpaneaside='run-shell "#{@dwm-tmux-bin} newpaneaside"'
 set -g command-alias[143] reorderwindows='move-window -r'
 
-set-hook -g pane-exited 'run-shell "#{@dwm-tmux-bin} layout"'
+set-hook -g pane-exited 'run-shell "#{@dwm-tmux-bin} layout #{hook_window}"'
 
 bind -n M-n newpane
 bind -n M-w newpanecurdir

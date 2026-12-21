@@ -2,10 +2,9 @@
 
 # Create a new pane in the current window
 newpane() {
+  # -b puts the new pane first; no swap, so a marked pane is not involved
   tmux \
-    split-window -t :.0\; \
-    swap-pane -s :.0 -t :.1\; \
-    select-pane -t :.0\; \
+    split-window -b -t :.0\; \
     $layout
 
   applypfacts
@@ -14,9 +13,7 @@ newpane() {
 # Create a new pane in the current directory in the current window
 newpanecurdir() {
   tmux \
-    split-window -t :.0 -c "#{pane_current_path}"\; \
-    swap-pane -s :.0 -t :.1\; \
-    select-pane -t :.0\; \
+    split-window -b -t :.0 -c "#{pane_current_path}"\; \
     $layout
 
   applypfacts
@@ -161,12 +158,8 @@ zoom() {
 
 # Set the layout to tiled
 tile() {
-  tmux \
-    set-option -w @monocle 0\; \
-    select-layout main-vertical\; \
-    resize-pane -t :.0 -x ${mfact}%
-
-  applypfacts
+  tmux set-option -w -t "$window_id" @monocle 0
+  retile "$window_id"
 }
 
 # Toggle monocle mode, fullscreen focused pane
@@ -228,10 +221,9 @@ retile() {
   fi
 }
 
-# Reapply the current layout
+# Reapply the layout of the given window, or of the current one
 layout() {
-  tmux $layout
-  applypfacts
+  retile "${1:-$window_id}"
 }
 
 # Increment the size of the main pane
@@ -307,12 +299,15 @@ command=$1;shift
 args=$@
 
 # Set positional arguments from tmux env var checks
-set -- $(tmux display -p "#{window_panes} #{pane_index} #{killlast} #{@mfact} #{@monocle}")
+# Defaults are in the format: an empty field would shift the ones after it
+set -- $(tmux display -p "#{window_panes} #{pane_index} #{?killlast,#{killlast},0} \
+#{?@mfact,#{@mfact},50} #{?@monocle,1,0} #{window_id}")
 window_panes=$1
 pane_index=$2
 killlast=${3:-0}
 mfact=${4:-50}
 monocle=${5:-0}
+window_id=$6
 
 # Specify the correct layout depending on the mode
 if [ "$monocle" -eq 1 ]; then
@@ -334,7 +329,7 @@ case $command in
   tile) tile;;
   float) monocle;; # retain for backwards compatibility
   monocle) monocle;;
-  layout) layout;;
+  layout) layout $args;;
   incmfact) incmfact;;
   decmfact) decmfact;;
   window) window $args;;

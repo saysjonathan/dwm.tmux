@@ -89,6 +89,14 @@ c_newpane() {
   check "main at 50%, stack even" "100x50 99x25 99x24" "$(sizes)"
 }
 
+c_newpane_marked() {
+  fresh; T newpane; T new-window cat; T newpane; T select-pane -m -t :1.1
+  marked=$(order :1); T select-window -t :0
+  T newpane
+  check "marked pane's window untouched" "$marked" "$(order :1)"
+  check "pane added to the current window" "3" "$(panes :0)"
+}
+
 c_newpaneaside() {
   fresh; T newpane; T newpane; T newpaneaside
   check "new pane is last and focused" "%2 %1 %0 %3*" "$(order)"
@@ -125,6 +133,32 @@ c_pfact() {
   T set -p -t :.1 @pfact 9; T layout
   h1=$(T display -p -t :.1 '#{pane_height}'); h2=$(T display -p -t :.2 '#{pane_height}')
   check "pane with pfact 9 is taller than one with 5" "yes" "$(is [ "$h1" -gt "$h2" ])"
+}
+
+c_tile_after_monocle() {
+  fresh; T newpane; T newpane; T newpane; T newpane
+  T set -p -t :.1 @pfact 9; T layout; want=$(sizes)
+  T monocle; T tile
+  check "monocle then tile gives the layout heights" "$want" "$(sizes)"
+}
+
+c_killlast_unset() {
+  fresh; T newpane; T set-environment -gu killlast; T layout
+  check "main pane width with killlast unset" "100" "$(T display -p -t :.0 '#{pane_width}')"
+}
+
+c_hook_window() {
+  fresh; T newpane; T newpane; T newpane; T new-window cat; T newpane; T newpane
+  T resize-pane -t :1.0 -x 30
+  T set-hook -g 'pane-exited[200]' 'wait-for -S hookdone'
+  # Releases the wait below if the hook never fires; killing it also stops its sleep
+  (trap 'kill $! 2>/dev/null; exit' TERM; sleep 5 & wait $!; T wait-for -S hookdone 2>/dev/null) &
+  guard=$!
+  T send-keys -t :0.0 C-d; T wait-for hookdone
+  kill "$guard" 2>/dev/null
+  check "pane exited" "3" "$(panes :0)"
+  check "window that lost the pane is retiled" "100" "$(T display -p -t :0.0 '#{pane_width}')"
+  check "current window is left alone" "30" "$(T display -p -t :1.0 '#{pane_width}')"
 }
 
 c_monocle() {
@@ -260,12 +294,16 @@ echo "# $(tmux -V), $(uname -s)"
 run c_tpm_glob "TPM: only the entry point is a *.tmux file"
 run c_tpm_entry "TPM: entry point loads the plugin"
 run c_newpane "newpane"
+run c_newpane_marked "newpane with a marked pane"
 run c_newpaneaside "newpaneaside"
 run c_newpaneaside_short_last "newpaneaside below a short last pane"
 run c_killpane "killpane and killlast"
 run c_stack "stackup and stackdown"
 run c_pfact "pfact weights the stack"
 run c_monocle "monocle and tile"
+run c_tile_after_monocle "tile after monocle applies pfacts"
+run c_killlast_unset "layout with killlast unset"
+run c_hook_window "pane-exited hook retiles the window that lost the pane"
 run c_zoom_stack "zoom from the stack"
 run c_zoom_main "zoom with main focused"
 run c_zoom_marked "zoom with a marked pane"
