@@ -1,19 +1,10 @@
 #!/bin/sh
 
-# Create a new pane in the current window
+# Create a new pane in the current window as main; arguments go to split-window
 newpane() {
   # -b puts the new pane first; no swap, so a marked pane is not involved
   tmux \
-    split-window -b -t ":.$base"\; \
-    $layout
-
-  applypfacts
-}
-
-# Create a new pane in the current directory in the current window
-newpanecurdir() {
-  tmux \
-    split-window -b -t ":.$base" -c "#{pane_current_path}"\; \
+    split-window -b -t ":.$base" "$@" \; \
     $layout
 
   applypfacts
@@ -213,12 +204,14 @@ EOF
 
 # Tile a window by id using its own mfact and monocle state
 retile() {
-  set -- "$1" $(tmux display -p -t "$1" \
-    "#{window_id} #{?@mfact,#{@mfact},50} #{?@monocle,1,0} #{pane-base-index}")
+  set -- "$1" $(tmux display -p -t "$1" "#{window_id} #{?@mfact,#{@mfact},50} #{?@monocle,1,0}")
   # display falls back to the current window when the target is gone
   [ "$1" = "$2" ] || return 0
 
-  tmux select-layout -t "$1" main-vertical\; resize-pane -t "$1.$5" -x "$3%"
+  # main-pane-width sizes main in the same reflow, and tmux's own main-vertical then agrees
+  tmux \
+    set-option -w -t "$1" main-pane-width "$3%"\; \
+    select-layout -t "$1" main-vertical
   applypfacts "$1"
   setzoom "$1" "$4"
 }
@@ -232,11 +225,8 @@ layout() {
 incmfact() {
   fact=$((mfact + 5))
   if [ $fact -le 95 ]; then
-    tmux \
-      set-option -w @mfact $fact\; \
-      resize-pane -t ":.$base" -x ${fact}%
-    # resize-pane unzooms the window
-    [ "$monocle" -eq 0 ] || setzoom "$window_id" 1
+    tmux set-option -w -t "$window_id" @mfact $fact
+    retile "$window_id"
   fi
 }
 
@@ -244,11 +234,8 @@ incmfact() {
 decmfact() {
   fact=$((mfact - 5))
   if [ $fact -ge 5 ]; then
-    tmux \
-      set-option -w @mfact $fact\; \
-      resize-pane -t ":.$base" -x ${fact}%
-    # resize-pane unzooms the window
-    [ "$monocle" -eq 0 ] || setzoom "$window_id" 1
+    tmux set-option -w -t "$window_id" @mfact $fact
+    retile "$window_id"
   fi
 }
 
@@ -317,14 +304,14 @@ last=$((base + window_panes - 1))
 
 # Specify the correct layout depending on the mode
 if [ "$monocle" -eq 1 ]; then
-  layout="select-layout main-vertical; resize-pane -t :.$base -x ${mfact}%; resize-pane -Z"
+  layout="set-option -w main-pane-width ${mfact}%; select-layout main-vertical; resize-pane -Z"
 else
-  layout="select-layout main-vertical; resize-pane -t :.$base -x ${mfact}%"
+  layout="set-option -w main-pane-width ${mfact}%; select-layout main-vertical"
 fi
 
 case $command in
   newpane) newpane;;
-  newpanecurdir) newpanecurdir;;
+  newpanecurdir) newpane -c "#{pane_current_path}";;
   newpaneaside) newpaneaside;;
   killpane) killpane;;
   nextpane) nextpane;;

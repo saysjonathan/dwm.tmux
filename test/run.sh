@@ -37,7 +37,7 @@ fresh() { server; load; }
 
 join() { tr '\n' ' ' | sed 's/ $//'; }
 
-# Pane sizes in index order, e.g. "100x50 99x25 99x24"
+# Pane sizes in index order, e.g. "99x50 100x25 100x24"
 sizes() { T list-panes -t "${1:-:}" -F '#{pane_width}x#{pane_height}' | join; }
 
 # Pane ids in index order, * marks the active pane
@@ -123,7 +123,15 @@ c_options_before_loading() {
 c_newpane() {
   fresh; T newpane; T newpane
   check "new pane is main and focused" "%2* %1 %0" "$(order)"
-  check "main at 50%, stack even" "100x50 99x25 99x24" "$(sizes)"
+  check "main at 50%, stack even" "99x50 100x25 100x24" "$(sizes)"
+}
+
+c_newpanecurdir() {
+  T kill-server 2>/dev/null
+  T -f /dev/null new-session -d -s t -x 200 -y 50 -c /usr cat; T set -g default-command cat; load
+  T newpanecurdir
+  check "new pane is main and focused" "%1* %0" "$(order)"
+  check "new pane in the current pane's directory" "/usr" "$(T display -p -t %1 '#{pane_current_path}')"
 }
 
 c_newpane_marked() {
@@ -137,7 +145,7 @@ c_newpane_marked() {
 c_newpaneaside() {
   fresh; T newpane; T newpane; T newpaneaside
   check "new pane is last and focused" "%2 %1 %0 %3*" "$(order)"
-  check "main kept, stack even" "100x50 99x16 99x16 99x16" "$(sizes)"
+  check "main kept, stack even" "99x50 100x16 100x16 100x16" "$(sizes)"
 }
 
 c_newpaneaside_short_last() {
@@ -195,7 +203,7 @@ c_monocle_mfact() {
   check "then decmfact twice" "1 1" "$(mode)"
   T monocle
   check "one more monocle" "0 0" "$(mode)"
-  check "@mfact changes kept" "90x50" "$(T display -p -t :.0 '#{pane_width}x#{pane_height}')"
+  check "@mfact changes kept" "89x50" "$(T display -p -t :.0 '#{pane_width}x#{pane_height}')"
 }
 
 c_monocle_kill_pane() {
@@ -227,7 +235,7 @@ c_tile_after_monocle() {
 
 c_killlast_unset() {
   fresh; T newpane; T set-environment -gu killlast; T layout
-  check "main pane width with killlast unset" "100" "$(T display -p -t :.0 '#{pane_width}')"
+  check "main pane width with killlast unset" "99" "$(T display -p -t :.0 '#{pane_width}')"
 }
 
 c_hook_window() {
@@ -240,13 +248,14 @@ c_hook_window() {
   T send-keys -t :0.0 C-d; T wait-for hookdone
   kill "$guard" 2>/dev/null
   check "pane exited" "3" "$(panes :0)"
-  check "window that lost the pane is retiled" "100" "$(T display -p -t :0.0 '#{pane_width}')"
+  check "window that lost the pane is retiled" "99" "$(T display -p -t :0.0 '#{pane_width}')"
   check "current window is left alone" "30" "$(T display -p -t :1.0 '#{pane_width}')"
 }
 
-# tmux's own heights for the current panes: main-vertical with main at 50%, tiled panes only
+# tmux's own sizes for the current panes: main-vertical at the window's main-pane-width,
+# tiled panes only
 native_sizes() {
-  T select-layout main-vertical; T resize-pane -t :.0 -x 50%
+  T select-layout main-vertical
   T list-panes -F '#{?pane_floating_flag,,#{pane_width}x#{pane_height}}' | grep . | join
 }
 
@@ -292,6 +301,15 @@ c_pfact_floating() {
   T set -p -t :.1 @pfact 5; T layout
   got=$(T list-panes -F '#{?pane_floating_flag,,#{pane_width}x#{pane_height}}' | grep . | join)
   check "tiled panes get tmux's own heights" "$(native_sizes)" "$got"
+}
+
+c_native_layout() {
+  fresh; T newpane; T newpane; T set -w @mfact 60; T layout; want=$(sizes)
+  T select-layout main-vertical
+  check "tmux's own main-vertical keeps the plugin's layout" "$want" "$(sizes)"
+  T incmfact; want=$(sizes)
+  T select-layout main-vertical
+  check "same after incmfact" "$want" "$(sizes)"
 }
 
 c_monocle() {
@@ -362,15 +380,15 @@ c_zoom_single() {
 c_movepane_source() {
   fresh; T newpane; T newpane; T newpane; T new-window cat; T newpane; T select-window -t :0
   T movepane1
-  check "source window retiled" "100x50 99x25 99x24" "$(sizes :0)"
+  check "source window retiled" "99x50 100x25 100x24" "$(sizes :0)"
 }
 
 c_movepane_mfact() {
   fresh; T newpane; T newpane; T new-window cat; T newpane; T set -w @mfact 30; T layout
   T select-window -t :0; T incmfact; T incmfact; T incmfact; T incmfact
   T movepane1
-  check "destination tiled with its own @mfact" "60x50 139x25 139x24" "$(sizes :1)"
-  check "source tiled with its own @mfact" "140x50 59x50" "$(sizes :0)"
+  check "destination tiled with its own @mfact" "59x50 140x25 140x24" "$(sizes :1)"
+  check "source tiled with its own @mfact" "139x50 60x50" "$(sizes :0)"
 }
 
 c_movepane_monocle() {
@@ -394,7 +412,7 @@ c_movepane_new_window() {
   T movepane6
   check "window 6 created" "0 6" "$(windows)"
   check "window 6 holds only the moved pane" "$focused*" "$(order :6)"
-  check "source retiled" "100x50 99x50" "$(sizes :0)"
+  check "source retiled" "99x50 100x50" "$(sizes :0)"
 }
 
 c_movepane_current_window() {
@@ -516,6 +534,7 @@ run c_user_hook "user pane-exited hook survives loading"
 run c_environment "no environment variables"
 run c_options_before_loading "options set before loading survive"
 run c_newpane "newpane"
+run c_newpanecurdir "newpanecurdir"
 run c_newpane_marked "newpane with a marked pane"
 run c_newpaneaside "newpaneaside"
 run c_newpaneaside_short_last "newpaneaside below a short last pane"
@@ -526,6 +545,7 @@ run c_pfact "pfact weights the stack"
 run c_pfact_equal "equal pfacts give tmux's own heights"
 run c_pfact_proportion "pfacts within one line of exact"
 run c_pfact_floating "pfacts leave floating panes alone"
+run c_native_layout "layout matches tmux's own main-vertical"
 run c_monocle "monocle and tile"
 run c_monocle_native_zoom "monocle after native zoom"
 run c_monocle_mfact "monocle survives incmfact and decmfact"
