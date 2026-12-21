@@ -320,9 +320,23 @@ c_native_layout() {
 
 c_resetpfact() {
   fresh; T set -wg @pfact 4; T newpane; T newpane; T newpane
-  T select-pane -t :.1; T incpfact; T incpfact; T resetpfact
+  T select-pane -t :.1; T incpfact; T incpfact; T resetpfact; got=$(sizes)
   check "pane option removed" "" "$(T show -pqv -t :.1 @pfact)"
   check "pane follows the changed default" "4" "$(T display -p -t :.1 '#{@pfact}')"
+  check "heights back to tmux's own" "$(native_sizes)" "$got"
+}
+
+c_pfact_back_to_equal() {
+  fresh; T newpane; T newpane; T newpane
+  T select-pane -t :.1; T incpfact; T decpfact; got=$(sizes)
+  check "decpfact back to equal pfacts gives tmux's own heights" "$(native_sizes)" "$got"
+  T monocle; T incpfact
+  check "monocle kept after incpfact" "1 1" "$(mode)"
+  check "focus kept" "1" "$(T display -p '#{pane_index}')"
+  T tile
+  check "pfact applied on leaving monocle" "none" "$(off_share)"
+  T select-pane -t :.1; T decpfact; got=$(sizes)
+  check "back to equal again" "$(native_sizes)" "$got"
 }
 
 c_monocle() {
@@ -561,6 +575,7 @@ run c_pfact_proportion "pfacts within one line of exact"
 run c_pfact_floating "pfacts leave floating panes alone"
 run c_native_layout "layout matches tmux's own main-vertical"
 run c_resetpfact "resetpfact returns to the default"
+run c_pfact_back_to_equal "pfact back to equal re-evens the stack"
 run c_monocle "monocle and tile"
 run c_monocle_native_zoom "monocle after native zoom"
 run c_monocle_mfact "monocle survives incmfact and decmfact"

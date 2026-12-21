@@ -93,7 +93,7 @@ incpfact() {
   fact=$((pfact + 1))
   if [ $fact -le 9 ]; then
     tmux set-option -p @pfact $fact
-    applypfacts
+    retile "$window_id"
   fi
 }
 
@@ -103,7 +103,7 @@ decpfact() {
   fact=$((pfact - 1))
   if [ $fact -ge 1 ]; then
     tmux set-option -p @pfact $fact
-    applypfacts
+    retile "$window_id"
   fi
 }
 
@@ -111,7 +111,7 @@ decpfact() {
 resetpfact() {
   # Unset, so the pane follows the window or global default
   tmux set-option -pu @pfact
-  applypfacts
+  retile "$window_id"
 }
 
 # Rotate the panes in the current window counterclockwise
@@ -185,7 +185,7 @@ applypfacts() {
 $(tmux list-panes -t "$t" -F "#{?pane_floating_flag,1,0} #{pane_index} #{pane_height} #{@pfact}")
 EOF
 
-  # Equal pfacts keep the heights select-layout gave
+  # Equal pfacts keep the heights select-layout gave, so every caller lays out first
   [ $equal -eq 1 ] && return
 
   # Heights from cumulative edges, so rounding never adds up past the stack;
