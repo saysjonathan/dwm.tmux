@@ -78,10 +78,10 @@ Additional keybindings for tmux's own commands are also included:
 - ``Meta-` `` Last window
 - `Meta-b` Toggle the status line
 
-The following command aliases have no default keybinding:
+The following command aliases have no default keybinding; with `@dwm-keys` set to `all`, the first two get the key shown:
 
-- `newpaneaside` Create a new pane at the bottom of the stack, leaving the Main pane in place
-- `reorderwindows` Renumber windows sequentially, closing gaps in window indices
+- `newpaneaside` `Meta-a` Create a new pane at the bottom of the stack, leaving the Main pane in place
+- `reorderwindows` `Meta-R` Renumber windows sequentially, closing gaps in window indices
 - `layout` Reapply the layout to the current window
 - `float` Older name for `monocle`, kept for compatibility
 
@@ -93,9 +93,12 @@ Also defined are options to tweak behavior:
 - `@pfact` Pane option, stack size factor on a scale of 1-9, with a window-global default of `5`. Higher values give the pane more relative height in the stack. It has no visible effect while the stack holds a single pane, or on the Main pane until that pane moves into the stack
 - `@popup-width`, `@popup-height` Size of the `popupcurdir` popup, in columns/rows or as a percentage, default `80%`
 - `@popup-x`, `@popup-y` Position of the `popupcurdir` popup, default `C` (centred). Accepts the values `display-popup` takes for `-x` and `-y`
+- `@dwm-keys` Which keys the plugin binds: unset or `default` for the keys above, `all` to also bind the commands without a default key, `none` for no keys at all (the commands stay available to bind yourself). It is read when the plugin loads, so set it before the TPM line or the `source-file` line. Reloading the configuration adds keys but does not remove keys already bound: after switching to `default` or `none`, restart tmux or unbind them
 
 ### Customizations
-Keybindings and default values can be set in a configuration file. When using TPM, keybindings must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`; options can be set before or after it.
+Keybindings and default values can be set in a configuration file. When using TPM, keybindings must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`; options can be set before or after it, except `@dwm-keys`, which has to come before it.
+
+The default keys follow dwm itself. Commands that come from dwm patches get a command alias and no default key; `set -g @dwm-keys all` binds them too.
 
 Examples:
 
@@ -104,6 +107,7 @@ set-option -g @killlast 1 # kill pane even if it's the last
 set-option -wg @mfact 60
 set-option -wg @pfact 4
 set-option -g @popup-width 90%
+set-option -g @dwm-keys all # before the TPM line
 bind -n M-q killpane
 bind -n M-w newpanecurdir
 ```

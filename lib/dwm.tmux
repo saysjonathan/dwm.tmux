@@ -69,6 +69,9 @@ set -g command-alias[143] reorderwindows='move-window -r'
 # A fixed index of its own leaves the user's pane-exited hooks alone
 set-hook -g pane-exited[100] 'run-shell "#{@dwm-tmux-bin} layout #{hook_window}"'
 
+# @dwm-keys, read when the plugin loads: unset or "default" binds the keys below, "all" also
+# binds the commands that have no default key, "none" binds nothing
+%if "#{!=:#{@dwm-keys},none}"
 bind -n M-n newpane
 bind -n M-w newpanecurdir
 bind -n M-c killpane
@@ -115,3 +118,10 @@ bind -n M-b set-option -g status
 # recognise into those keys
 bind -n 'M-{' select-window -t :-
 bind -n 'M-}' select-window -t :+
+%endif
+
+# Commands derived from dwm patches have no default key; "all" binds them
+%if "#{==:#{@dwm-keys},all}"
+bind -n M-a newpaneaside
+bind -n M-R reorderwindows
+%endif

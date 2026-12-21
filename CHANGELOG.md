@@ -24,6 +24,7 @@ Changes to default keys, option names and install paths are listed under "Change
 - `newpaneaside`: a new pane at the bottom of the stack, leaving the Main pane in place. No default key.
 - `reorderwindows`: renumber windows to close gaps. No default key.
 - `@popup-width`, `@popup-height`, `@popup-x` and `@popup-y` options for the `popupcurdir` popup.
+- `@dwm-keys` option: `all` also binds `newpaneaside` (`M-a`) and `reorderwindows` (`M-R`); `none` binds no keys.
 - `pane-base-index 1` support.
 - `make test`, and `DESTDIR` for `make install` and `make uninstall`.
 

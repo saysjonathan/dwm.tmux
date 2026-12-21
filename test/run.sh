@@ -99,6 +99,25 @@ c_bindings() {
   check "M-[ and M-] unbound" "/" "$(binding 'M-[')/$(binding 'M-]')"
 }
 
+# Root-table keys not in the sorted key list in file $1, e.g. "M-a M-n"
+added_keys() { T list-keys -T root | awk '{ print $4 }' | sort | comm -13 "$1" - | join; }
+
+c_keys() {
+  server; T list-keys -T root | awk '{ print $4 }' | sort >"$TMPD/native"
+  load; unset_keys=$(added_keys "$TMPD/native")
+  check "unset: M-a and M-R unbound" "/" "$(binding M-a)/$(binding M-R)"
+  server; T set -g @dwm-keys default; load
+  check "default: same keys as unset" "$unset_keys" "$(added_keys "$TMPD/native")"
+  server; T set -g @dwm-keys all; load
+  check "all: M-a newpaneaside" 'run-shell "#{@dwm-tmux-bin} newpaneaside"' "$(binding M-a)"
+  check "all: M-R reorderwindows" "move-window -r" "$(binding M-R)"
+  check "all: default keys too" 'run-shell "#{@dwm-tmux-bin} newpane"' "$(binding M-n)"
+  server; T set -g @dwm-keys none; load
+  check "none: no keys added" "" "$(added_keys "$TMPD/native")"
+  T newpane
+  check "none: commands still work" "2" "$(T display -p '#{window_panes}')"
+}
+
 c_usage() {
   out=$("$R/bin/dwm.tmux" 2>&1); rc=$?
   check "no command is an error" "yes" "$(is [ $rc -ne 0 ])"
@@ -557,6 +576,7 @@ echo "# $(tmux -V), $(uname -s)"
 run c_tpm_glob "TPM: only the entry point is a *.tmux file"
 run c_tpm_entry "TPM: entry point loads the plugin"
 run c_bindings "default key bindings"
+run c_keys "@dwm-keys: default, all, none"
 run c_usage "usage without a command"
 run c_user_hook "user pane-exited hook survives loading"
 run c_environment "no environment variables"
