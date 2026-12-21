@@ -1,0 +1,283 @@
+#!/bin/sh
+# dwm.tmux test suite. Every case runs on a private tmux server with no user config.
+#
+#   make test                 run every case
+#   sh test/run.sh WORD...    run the cases whose name or description contains a WORD
+
+set -u
+
+R=$(cd "$(dirname "$0")/.." && pwd)
+[ -x "$R/bin/dwm.tmux" ] && [ -f "$R/lib/dwm.tmux" ] || { echo "plugin not found under $R"; exit 1; }
+S=dwmtest
+TMPD=$(mktemp -d "${TMPDIR:-/tmp}/dwmtest.XXXXXX") || exit 1
+# A private socket directory keeps the user's own tmux servers out of reach
+export TMUX_TMPDIR="$TMPD"
+unset TMUX TMUX_PANE
+trap 'tmux -L "$S" kill-server 2>/dev/null; rm -rf "$TMPD"' EXIT
+trap 'exit 130' INT TERM
+
+T() { tmux -L "$S" "$@"; }
+
+# Start a server with one 200x50 session running cat
+server() {
+  T kill-server 2>/dev/null
+  T -f /dev/null new-session -d -s t -x 200 -y 50 cat
+  T set -g default-command cat
+}
+
+# Load the plugin the way the manual install does
+load() {
+  T set -g @dwm-tmux-bin "$R/bin/dwm.tmux"
+  T source-file "$R/lib/dwm.tmux"
+}
+
+fresh() { server; load; }
+
+join() { tr '\n' ' ' | sed 's/ $//'; }
+
+# Pane sizes in index order, e.g. "100x50 99x25 99x24"
+sizes() { T list-panes -t "${1:-:}" -F '#{pane_width}x#{pane_height}' | join; }
+
+# Pane ids in index order, * marks the active pane
+order() { T list-panes -t "${1:-:}" -F '#{pane_id}#{?pane_active,*,}' | join; }
+
+windows() { T list-windows -F '#{window_index}' | join; }
+
+panes() { T display -p -t "${1:-:}" '#{window_panes}'; }
+
+# "@monocle zoomed", e.g. "1 1" in monocle
+mode() { T display -p -t "${1:-:}" '#{?@monocle,1,0} #{window_zoomed_flag}'; }
+
+# Five panes in index order %0 %4 %3 %2 %1, main focused
+five() {
+  fresh
+  T split-window -t :.0; T split-window -t :.0; T split-window -t :.0; T split-window -t :.0
+  T select-pane -t :.0
+  T layout
+}
+
+# check DESCRIPTION EXPECTED ACTUAL
+check() {
+  [ "$2" = "$3" ] && return 0
+  printf '  %s\n    expected: %s\n    actual:   %s\n' "$1" "$2" "$3"
+  failed=1
+}
+
+# yes if the shell condition holds
+is() { if "$@"; then echo yes; else echo no; fi; }
+
+# --- Plugin loading ---------------------------------------------------------------------
+
+c_tpm_glob() {
+  # TPM executes every *.tmux file at the plugin root on each tmux start
+  check "only the entry point matches TPM's *.tmux glob" "$R/dwm.tmux" "$(echo "$R"/*.tmux)"
+}
+
+c_tpm_entry() {
+  server
+  T run-shell "$R/dwm.tmux"
+  check "entry point sets the bin path" "$R/bin/dwm.tmux" "$(T show -gv @dwm-tmux-bin)"
+  T newpane
+  check "aliases work after the entry point" "2" "$(panes)"
+}
+
+# --- Panes ------------------------------------------------------------------------------
+
+c_newpane() {
+  fresh; T newpane; T newpane
+  check "new pane is main and focused" "%2* %1 %0" "$(order)"
+  check "main at 50%, stack even" "100x50 99x25 99x24" "$(sizes)"
+}
+
+c_newpaneaside() {
+  fresh; T newpane; T newpane; T newpaneaside
+  check "new pane is last and focused" "%2 %1 %0 %3*" "$(order)"
+  check "main kept, stack even" "100x50 99x16 99x16 99x16" "$(sizes)"
+}
+
+c_newpaneaside_short_last() {
+  fresh; T newpane; T newpane; T newpane; T newpane
+  T set -p -t :.1 @pfact 9; T set -p -t :.2 @pfact 9; T set -p -t :.3 @pfact 9
+  T set -p -t :.4 @pfact 1; T layout
+  T newpaneaside
+  check "a pane is added below a 1-row last pane" "6" "$(panes)"
+}
+
+c_killpane() {
+  fresh; T killpane
+  check "last pane kept with killlast 0" "1" "$(panes)"
+  T setenv -g killlast 1; T new-window cat; T killpane
+  check "window killed with killlast 1" "0" "$(windows)"
+}
+
+c_stack() {
+  fresh; T newpane; T newpane; T newpane
+  T select-pane -t :.1; T stackdown
+  check "stackdown moves the pane down" "%3 %1 %2* %0" "$(order)"
+  T stackup
+  check "stackup moves it back" "%3 %2* %1 %0" "$(order)"
+  T select-pane -t :.0; T stackdown
+  check "main is not moved" "%3* %2 %1 %0" "$(order)"
+}
+
+c_pfact() {
+  fresh; T newpane; T newpane; T newpane; T newpane
+  T set -p -t :.1 @pfact 9; T layout
+  h1=$(T display -p -t :.1 '#{pane_height}'); h2=$(T display -p -t :.2 '#{pane_height}')
+  check "pane with pfact 9 is taller than one with 5" "yes" "$(is [ "$h1" -gt "$h2" ])"
+}
+
+c_monocle() {
+  fresh; T newpane; T newpane
+  T monocle; check "monocle zooms" "1 1" "$(mode)"
+  T monocle; check "monocle again unzooms" "0 0" "$(mode)"
+  T monocle; T tile; check "tile leaves monocle" "0 0" "$(mode)"
+}
+
+# --- zoom -------------------------------------------------------------------------------
+
+c_zoom_stack() {
+  five; T select-pane -t :.3; T zoom
+  check "focused pane to main, others shift down" "%2* %0 %4 %3 %1" "$(order)"
+}
+
+c_zoom_main() {
+  five; T zoom
+  check "main focused promotes the top of the stack" "%4* %0 %3 %2 %1" "$(order)"
+}
+
+c_zoom_marked() {
+  five; T select-pane -m -t :.4; T select-pane -t :.2; T zoom
+  check "focused pane moved, not the marked one" "%3* %0 %4 %2 %1" "$(order)"
+}
+
+c_zoom_single() {
+  fresh; T zoom
+  check "single pane unchanged" "%0*" "$(order)"
+}
+
+# --- movepane ---------------------------------------------------------------------------
+
+c_movepane_source() {
+  fresh; T newpane; T newpane; T newpane; T new-window cat; T newpane; T select-window -t :0
+  T movepane1
+  check "source window retiled" "100x50 99x25 99x24" "$(sizes :0)"
+}
+
+c_movepane_mfact() {
+  fresh; T newpane; T newpane; T new-window cat; T newpane; T set -w @mfact 30; T layout
+  T select-window -t :0; T incmfact; T incmfact; T incmfact; T incmfact
+  T movepane1
+  check "destination tiled with its own @mfact" "60x50 139x25 139x24" "$(sizes :1)"
+  check "source tiled with its own @mfact" "140x50 59x50" "$(sizes :0)"
+}
+
+c_movepane_monocle() {
+  fresh; T newpane; T newpane; T new-window cat; T newpane; T select-window -t :0; T monocle
+  T movepane1
+  check "source stays in monocle" "1 1" "$(mode :0)"
+  check "destination stays tiled" "0 0" "$(mode :1)"
+}
+
+c_movepane_marked() {
+  fresh; T newpane; T new-window cat; T newpane; T new-window cat
+  T select-pane -m -t :1.1; T select-window -t :0
+  marked=$(order :1); focused=$(T display -p '#{pane_id}')
+  T movepane2
+  check "marked pane's window untouched" "$marked" "$(order :1)"
+  check "focused pane moved to window 2" "2" "$(T display -p -t "$focused" '#{window_index}')"
+}
+
+c_movepane_new_window() {
+  fresh; T newpane; T newpane; focused=$(T display -p '#{pane_id}')
+  T movepane6
+  check "window 6 created" "0 6" "$(windows)"
+  check "window 6 holds only the moved pane" "$focused*" "$(order :6)"
+  check "source retiled" "100x50 99x50" "$(sizes :0)"
+}
+
+c_movepane_current_window() {
+  fresh; T newpane; T movepane0
+  check "no-op" "0 / %1* %0" "$(windows) / $(order)"
+}
+
+# --- Windows ----------------------------------------------------------------------------
+
+c_reorderwindows() {
+  fresh; T new-window -t :3 cat; T new-window -t :5 cat; T reorderwindows
+  check "indices compacted" "0 1 2" "$(windows)"
+}
+
+c_popup_options() {
+  # A tmux wrapper on the server's PATH logs the display-popup command line. There is no
+  # attached client, so the popup itself fails; the command line is what is checked.
+  real=$(command -v tmux)
+  mkdir -p "$TMPD/shim"
+  cat >"$TMPD/shim/tmux" <<EOF
+#!/bin/sh
+case "\$*" in *display-popup*) printf '%s\n' "\$*" >"$TMPD/popup.log";; esac
+exec "$real" "\$@"
+EOF
+  chmod +x "$TMPD/shim/tmux"
+  T kill-server 2>/dev/null
+  PATH="$TMPD/shim:$PATH" tmux -L "$S" -f /dev/null new-session -d -s t -x 200 -y 50 cat
+  load
+  base='display-popup -E -d #{pane_current_path}'
+  T popup
+  check "defaults passed" "$base -w 80% -h 80% -x C -y C" "$(cat "$TMPD/popup.log")"
+  T set -g @popup-x 0; T popup
+  check "a value of 0 is passed" "$base -w 80% -h 80% -x 0 -y C" "$(cat "$TMPD/popup.log")"
+  T set -gu @popup-width; T set -gu @popup-height; T set -gu @popup-x; T set -gu @popup-y
+  T popup
+  check "unset options are not passed" "$base" "$(cat "$TMPD/popup.log")"
+}
+
+# --- Runner -----------------------------------------------------------------------------
+
+n=0 passed=0 failures=0
+
+# run FUNCTION DESCRIPTION
+run() {
+  if [ -n "$filter" ]; then
+    match=0
+    for w in $filter; do
+      case "$1 $2" in *"$w"*) match=1;; esac
+    done
+    [ $match -eq 1 ] || return 0
+  fi
+  n=$((n + 1))
+  if (failed=0; "$1"; exit $failed) >"$TMPD/out" 2>&1; then
+    passed=$((passed + 1)); echo "ok $n - $2"
+  else
+    failures=$((failures + 1)); echo "not ok $n - $2"; cat "$TMPD/out"
+  fi
+}
+
+filter="$*"
+command -v tmux >/dev/null || { echo "tmux not found"; exit 1; }
+echo "# $(tmux -V), $(uname -s)"
+
+run c_tpm_glob "TPM: only the entry point is a *.tmux file"
+run c_tpm_entry "TPM: entry point loads the plugin"
+run c_newpane "newpane"
+run c_newpaneaside "newpaneaside"
+run c_newpaneaside_short_last "newpaneaside below a short last pane"
+run c_killpane "killpane and killlast"
+run c_stack "stackup and stackdown"
+run c_pfact "pfact weights the stack"
+run c_monocle "monocle and tile"
+run c_zoom_stack "zoom from the stack"
+run c_zoom_main "zoom with main focused"
+run c_zoom_marked "zoom with a marked pane"
+run c_zoom_single "zoom with one pane"
+run c_movepane_source "movepane retiles the source"
+run c_movepane_mfact "movepane uses each window's @mfact"
+run c_movepane_monocle "movepane keeps monocle state"
+run c_movepane_marked "movepane with a marked pane"
+run c_movepane_new_window "movepane to a missing window"
+run c_movepane_current_window "movepane to the current window"
+run c_reorderwindows "reorderwindows"
+run c_popup_options "popup options"
+
+echo "# $passed passed, $failures failed"
+[ $failures -eq 0 ]
