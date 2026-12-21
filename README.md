@@ -49,8 +49,8 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `movepane[0-9]` `Meta-Shift-[0-9]` Move the current pane to the specified window
 - `nextpane` `Meta-j` Select the next pane (clockwise); swaps fullscreen pane in monocle mode
 - `prevpane` `Meta-k` Select the previous pane (counterclockwise); swaps fullscreen pane in monocle mode
-- `stackup` `Meta-J` Move focused pane up the stack
-- `stackdown` `Meta-K` Move focused pane down the stack
+- `stackdown` `Meta-J` Move focused pane down the stack
+- `stackup` `Meta-K` Move focused pane up the stack
 - `rotateccw` `Meta-<` Rotate panes counterclockwise
 - `rotatecw` `Meta->` Rotate panes clockwise
 - `tile` `Meta-t` Return to tiled layout, exiting monocle if active
@@ -67,8 +67,8 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `resetpfact` `Meta-=` Reset the pfact of the focused pane
 
 Additional keybindings for window cycling are also included:
-- `Meta-[` Previous window
-- `Meta-]` Next window
+- `Meta-{` Previous window
+- `Meta-}` Next window
 
 The following command aliases have no default keybinding:
 

@@ -65,6 +65,9 @@ check() {
   failed=1
 }
 
+# Command bound to a root-table key, empty if unbound
+binding() { T list-keys -T root "$1" 2>/dev/null | awk '{ $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print }'; }
+
 # Ends the current case as skipped
 skip() { echo "$1"; exit 77; }
 
@@ -84,6 +87,16 @@ c_tpm_entry() {
   check "entry point sets the bin path" "$R/bin/dwm.tmux" "$(T show -gv @dwm-tmux-bin)"
   T newpane
   check "aliases work after the entry point" "2" "$(panes)"
+}
+
+c_bindings() {
+  fresh
+  check "M-J moves the pane down the stack" 'run-shell "#{@dwm-tmux-bin} stackdown"' "$(binding M-J)"
+  check "M-K moves the pane up the stack" 'run-shell "#{@dwm-tmux-bin} stackup"' "$(binding M-K)"
+  check "M-{ previous window" "select-window -t :-" "$(binding 'M-{')"
+  check "M-} next window" "select-window -t :+" "$(binding 'M-}')"
+  # ESC [ and ESC ] start escape sequences; tmux turns unrecognised ones into these keys
+  check "M-[ and M-] unbound" "/" "$(binding 'M-[')/$(binding 'M-]')"
 }
 
 c_user_hook() {
@@ -498,6 +511,7 @@ echo "# $(tmux -V), $(uname -s)"
 
 run c_tpm_glob "TPM: only the entry point is a *.tmux file"
 run c_tpm_entry "TPM: entry point loads the plugin"
+run c_bindings "default key bindings"
 run c_user_hook "user pane-exited hook survives loading"
 run c_environment "no environment variables"
 run c_options_before_loading "options set before loading survive"

@@ -72,8 +72,8 @@ bind -n M-w newpanecurdir
 bind -n M-c killpane
 bind -n M-j nextpane
 bind -n M-k prevpane
-bind -n M-J stackup
-bind -n M-K stackdown
+bind -n M-J stackdown
+bind -n M-K stackup
 bind -n M-< rotateccw
 bind -n M-> rotatecw
 bind -n M-Enter zoom
@@ -109,5 +109,7 @@ bind -n M-. incpfact
 bind -n M-, decpfact
 bind -n M-= resetpfact
 bind -n M-b set-option -g status
-bind -n M-[ select-window -t :-
-bind -n M-] select-window -t :+
+# Not M-[ and M-]: ESC [ and ESC ] start escape sequences, and tmux turns ones it does not
+# recognise into those keys
+bind -n 'M-{' select-window -t :-
+bind -n 'M-}' select-window -t :+
