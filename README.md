@@ -73,6 +73,7 @@ Additional keybindings for window cycling are also included:
 The following command aliases have no default keybinding:
 
 - `newpaneaside` Create a new pane at the bottom of the stack, leaving the Main pane in place
+- `reorderwindows` Renumber windows sequentially, closing gaps in window indices
 
 Also defined are global options to tweak behavior:
 
