@@ -61,7 +61,7 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `window[0-9]` `Meta-[0-9]` Select the target window by ID
 - `newwindow` `Meta-N` Create a new window starting in the same directory as the current pane
 - `killwindow` `Meta-X` Delete the current active window
-- `popup` `Meta-p` Display a floating pane popup in the current pane's directory
+- `popupcurdir` `Meta-p` Display a floating pane popup in the current pane's directory
 - `incpfact` `Meta-.` Increase the size of the focused pane in the stack, relative to the other panes
 - `decpfact` `Meta-,` Decrease the size of the focused pane in the stack, relative to the other panes
 - `resetpfact` `Meta-=` Reset the pfact of the focused pane
@@ -78,19 +78,19 @@ The following command aliases have no default keybinding:
 Also defined are global options to tweak behavior:
 
 - `mfact` Main pane space factor, the size of the main pane as a percentage of total window size
-- `killlast` If value is greater than `0`, kill pane even if it is the last pane in a window
+- `@killlast` If value is greater than `0`, kill pane even if it is the last pane in a window. The `killlast` environment variable of earlier versions is still read when `@killlast` is unset
 - `monocle` Tracks active layout mode; 0 for tile, 1 for monocle. Set automatically but can be read to inspect current state.
 - `pfact` Per-pane stack size factor, scale 1-9, default 5. Higher values give the pane more relative height in the stack
 - `@popup-width`, `@popup-height` Size of the `popup`, in columns/rows or as a percentage, default `80%`
 - `@popup-x`, `@popup-y` Position of the `popup`, default `C` (centred). Accepts the values `display-popup` takes for `-x` and `-y`
 
 ### Customizations
-Keybindings and default values can be set in a configuration file. When using TPM, these must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`.
+Keybindings and default values can be set in a configuration file. When using TPM, keybindings must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`; options can be set before or after it.
 
 Examples:
 
 ```
-setenv -g killlast 1 # kill pane even if it's the last
+set-option -g @killlast 1 # kill pane even if it's the last
 set-option -wg @mfact 60
 set-option -wg @pfact 4
 set-option -g @popup-width 90%

@@ -7,21 +7,23 @@
 set-option -g @dwm-tmux-bin dwm.tmux
 %endif
 
-setenv -g tmuxdwm_version 0.2.0
-setenv -g killlast 0 # Toggle killing last pane
-set-option -wg @mfact 50   # Main pane area factor
-set-option -wg @monocle 0
-set-option -wg @pfact 5 # default pane factor, scale 1-9
-set-option -g @popup-width 80%
-set-option -g @popup-height 80%
-set-option -g @popup-x C
-set-option -g @popup-y C
+set-option -g @dwm-tmux-version 0.2.0
+
+# Defaults; -o keeps a value the user set before loading the plugin.
+# @killlast has no default: unset, the killlast environment variable is still read.
+set-option -wgoq @mfact 50   # Main pane area factor
+set-option -wgoq @monocle 0
+set-option -wgoq @pfact 5 # default pane factor, scale 1-9
+set-option -goq @popup-width 80%
+set-option -goq @popup-height 80%
+set-option -goq @popup-x C
+set-option -goq @popup-y C
 
 set -g command-alias[100] newpane='run-shell "#{@dwm-tmux-bin} newpane"'
 set -g command-alias[101] newpanecurdir='run-shell "#{@dwm-tmux-bin} newpanecurdir"'
 set -g command-alias[102] killpane='run-shell "#{@dwm-tmux-bin} killpane"'
-set -g command-alias[103] nextpane='run-shell "#{@dwm-tmux-bin} nextpane"'
-set -g command-alias[104] prevpane='run-shell "#{@dwm-tmux-bin} prevpane"'
+set -g command-alias[103] nextpane='select-pane -Z -t :.+'
+set -g command-alias[104] prevpane='select-pane -Z -t :.-'
 set -g command-alias[105] rotateccw='run-shell "#{@dwm-tmux-bin} rotateccw"'
 set -g command-alias[106] rotatecw='run-shell "#{@dwm-tmux-bin} rotatecw"'
 set -g command-alias[107] zoom='run-shell "#{@dwm-tmux-bin} zoom"'
@@ -29,19 +31,19 @@ set -g command-alias[108] tile='run-shell "#{@dwm-tmux-bin} tile"'
 set -g command-alias[109] float='run-shell "#{@dwm-tmux-bin} float"'
 set -g command-alias[110] incmfact='run-shell "#{@dwm-tmux-bin} incmfact"'
 set -g command-alias[111] decmfact='run-shell "#{@dwm-tmux-bin} decmfact"'
-set -g command-alias[112] window0='run-shell "#{@dwm-tmux-bin} window 0"'
-set -g command-alias[113] window1='run-shell "#{@dwm-tmux-bin} window 1"'
-set -g command-alias[114] window2='run-shell "#{@dwm-tmux-bin} window 2"'
-set -g command-alias[115] window3='run-shell "#{@dwm-tmux-bin} window 3"'
-set -g command-alias[116] window4='run-shell "#{@dwm-tmux-bin} window 4"'
-set -g command-alias[117] window5='run-shell "#{@dwm-tmux-bin} window 5"'
-set -g command-alias[118] window6='run-shell "#{@dwm-tmux-bin} window 6"'
-set -g command-alias[119] window7='run-shell "#{@dwm-tmux-bin} window 7"'
-set -g command-alias[120] window8='run-shell "#{@dwm-tmux-bin} window 8"'
-set -g command-alias[121] window9='run-shell "#{@dwm-tmux-bin} window 9"'
-set -g command-alias[122] newwindow='run-shell "#{@dwm-tmux-bin} newwindow"'
+set -g command-alias[112] window0='select-window -t :0'
+set -g command-alias[113] window1='select-window -t :1'
+set -g command-alias[114] window2='select-window -t :2'
+set -g command-alias[115] window3='select-window -t :3'
+set -g command-alias[116] window4='select-window -t :4'
+set -g command-alias[117] window5='select-window -t :5'
+set -g command-alias[118] window6='select-window -t :6'
+set -g command-alias[119] window7='select-window -t :7'
+set -g command-alias[120] window8='select-window -t :8'
+set -g command-alias[121] window9='select-window -t :9'
+set -g command-alias[122] newwindow='new-window -c "#{pane_current_path}" -n ""'
 set -g command-alias[123] killwindow='run-shell "#{@dwm-tmux-bin} killwindow"'
-set -g command-alias[124] popup='run-shell "#{@dwm-tmux-bin} popup"'
+set -g command-alias[124] popupcurdir='run-shell "#{@dwm-tmux-bin} popup"'
 set -g command-alias[125] movepane0='run-shell "#{@dwm-tmux-bin} movepane 0"'
 set -g command-alias[126] movepane1='run-shell "#{@dwm-tmux-bin} movepane 1"'
 set -g command-alias[127] movepane2='run-shell "#{@dwm-tmux-bin} movepane 2"'
@@ -62,7 +64,8 @@ set -g command-alias[141] resetpfact='run-shell "#{@dwm-tmux-bin} resetpfact"'
 set -g command-alias[142] newpaneaside='run-shell "#{@dwm-tmux-bin} newpaneaside"'
 set -g command-alias[143] reorderwindows='move-window -r'
 
-set-hook -g pane-exited 'run-shell "#{@dwm-tmux-bin} layout #{hook_window}"'
+# A fixed index of its own leaves the user's pane-exited hooks alone
+set-hook -g pane-exited[100] 'run-shell "#{@dwm-tmux-bin} layout #{hook_window}"'
 
 bind -n M-n newpane
 bind -n M-w newpanecurdir
@@ -90,7 +93,7 @@ bind -n M-8 window8
 bind -n M-9 window9
 bind -n M-N newwindow
 bind -n M-X killwindow
-bind -n M-p popup
+bind -n M-p popupcurdir
 bind -n M-\) movepane0
 bind -n M-! movepane1
 bind -n M-@ movepane2

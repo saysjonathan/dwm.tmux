@@ -13,6 +13,8 @@ TMPD=$(mktemp -d "${TMPDIR:-/tmp}/dwmtest.XXXXXX") || exit 1
 # A private socket directory keeps the user's own tmux servers out of reach
 export TMUX_TMPDIR="$TMPD"
 unset TMUX TMUX_PANE
+# Earlier plugin versions export these into every pane; a test server would inherit them
+unset killlast tmuxdwm_version
 trap 'tmux -L "$S" kill-server 2>/dev/null; rm -rf "$TMPD"' EXIT
 trap 'exit 130' INT TERM
 
@@ -81,6 +83,25 @@ c_tpm_entry() {
   check "aliases work after the entry point" "2" "$(panes)"
 }
 
+c_user_hook() {
+  server; T set-hook -g pane-exited 'display-message "user hook"'; load
+  case $(T show-hooks -g pane-exited) in *'user hook'*) got=yes;; *) got=no;; esac
+  check "user's pane-exited hook survives loading" "yes" "$got"
+}
+
+c_environment() {
+  fresh
+  check "no plugin variables in the global environment" "0" \
+    "$(T show-environment -g | grep -c -E '^(killlast|tmuxdwm_version)=')"
+  check "version is an option" "yes" "$(is [ -n "$(T show -gv @dwm-tmux-version)" ])"
+}
+
+c_options_before_loading() {
+  server; T set -wg @mfact 65; T set -g @popup-width 50%; load
+  check "@mfact set before loading survives" "65" "$(T show -wgv @mfact)"
+  check "@popup-width set before loading survives" "50%" "$(T show -gv @popup-width)"
+}
+
 # --- Panes ------------------------------------------------------------------------------
 
 c_newpane() {
@@ -116,6 +137,13 @@ c_killpane() {
   check "last pane kept with killlast 0" "1" "$(panes)"
   T setenv -g killlast 1; T new-window cat; T killpane
   check "window killed with killlast 1" "0" "$(windows)"
+}
+
+c_killlast_option() {
+  fresh; T set -g @killlast 1; T new-window cat; T killpane
+  check "window killed with @killlast 1" "0" "$(windows)"
+  fresh; T setenv -g killlast 1; T set -g @killlast 0; T killpane
+  check "@killlast 0 wins over the environment variable" "1" "$(panes)"
 }
 
 c_stack() {
@@ -276,6 +304,23 @@ c_movepane_current_window() {
 
 # --- Windows ----------------------------------------------------------------------------
 
+c_window_select() {
+  fresh; T new-window cat; T window0
+  check "window0 selects window 0" "0" "$(T display -p '#{window_index}')"
+  # Through run-shell a failure is a script error, shown in view-mode when bound to a key
+  case $(T window5 2>&1) in *returned*) got=script;; *) got=tmux;; esac
+  check "missing window fails in tmux, not in the script" "tmux" "$got"
+  check "current window unchanged" "0" "$(T display -p '#{window_index}')"
+}
+
+c_newwindow() {
+  T kill-server 2>/dev/null
+  T -f /dev/null new-session -d -s t -x 200 -y 50 -c /usr cat; T set -g default-command cat; load
+  T newwindow
+  check "new window, current" "1" "$(T display -p '#{window_index}')"
+  check "empty name, pane's directory" "[] /usr" "$(T display -p '[#{window_name}] #{pane_current_path}')"
+}
+
 c_reorderwindows() {
   fresh; T new-window -t :3 cat; T new-window -t :5 cat; T reorderwindows
   check "indices compacted" "0 1 2" "$(windows)"
@@ -296,13 +341,19 @@ EOF
   PATH="$TMPD/shim:$PATH" tmux -L "$S" -f /dev/null new-session -d -s t -x 200 -y 50 cat
   load
   base='display-popup -E -d #{pane_current_path}'
-  T popup
+  T popupcurdir
   check "defaults passed" "$base -w 80% -h 80% -x C -y C" "$(cat "$TMPD/popup.log")"
-  T set -g @popup-x 0; T popup
+  T set -g @popup-x 0; T popupcurdir
   check "a value of 0 is passed" "$base -w 80% -h 80% -x 0 -y C" "$(cat "$TMPD/popup.log")"
   T set -gu @popup-width; T set -gu @popup-height; T set -gu @popup-x; T set -gu @popup-y
-  T popup
+  T popupcurdir
   check "unset options are not passed" "$base" "$(cat "$TMPD/popup.log")"
+}
+
+c_popup_builtin() {
+  fresh; T bind -n F12 popup -E -w 80% lazygit
+  case $(T list-keys -T root F12) in *display-popup*) got=yes;; *) got=no;; esac
+  check "user binding to popup is stored as display-popup" "yes" "$got"
 }
 
 # --- Runner -----------------------------------------------------------------------------
@@ -332,11 +383,15 @@ echo "# $(tmux -V), $(uname -s)"
 
 run c_tpm_glob "TPM: only the entry point is a *.tmux file"
 run c_tpm_entry "TPM: entry point loads the plugin"
+run c_user_hook "user pane-exited hook survives loading"
+run c_environment "no environment variables"
+run c_options_before_loading "options set before loading survive"
 run c_newpane "newpane"
 run c_newpane_marked "newpane with a marked pane"
 run c_newpaneaside "newpaneaside"
 run c_newpaneaside_short_last "newpaneaside below a short last pane"
 run c_killpane "killpane and killlast"
+run c_killlast_option "@killlast"
 run c_stack "stackup and stackdown"
 run c_pfact "pfact weights the stack"
 run c_monocle "monocle and tile"
@@ -357,8 +412,11 @@ run c_movepane_monocle "movepane keeps monocle state"
 run c_movepane_marked "movepane with a marked pane"
 run c_movepane_new_window "movepane to a missing window"
 run c_movepane_current_window "movepane to the current window"
+run c_window_select "window N"
+run c_newwindow "newwindow"
 run c_reorderwindows "reorderwindows"
 run c_popup_options "popup options"
+run c_popup_builtin "tmux's own popup is not shadowed"
 
 echo "# $passed passed, $failures failed"
 [ $failures -eq 0 ]

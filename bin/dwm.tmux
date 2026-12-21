@@ -299,7 +299,9 @@ args=$@
 
 # Set positional arguments from tmux env var checks
 # Defaults are in the format: an empty field would shift the ones after it
-set -- $(tmux display -p "#{window_panes} #{pane_index} #{?killlast,#{killlast},0} \
+# @killlast falls back to the killlast environment variable of earlier versions
+set -- $(tmux display -p "#{window_panes} #{pane_index} \
+#{?#{!=:#{@killlast},},#{@killlast},#{?killlast,#{killlast},0}} \
 #{?@mfact,#{@mfact},50} #{?@monocle,1,0} #{window_id}")
 window_panes=$1
 pane_index=$2
