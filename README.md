@@ -4,8 +4,14 @@ dwm.tmux
 
 ![](https://raw.githubusercontent.com/saysjonathan/dwm.tmux/master/screenshot.png)
 
-## Dependencies
-dwm.tmux requires tmux >= 3.2.
+## Support
+dwm.tmux is a personal tool, shared as is and maintained as time allows.
+
+- tmux: it aims to work on the two latest tmux releases, currently 3.7 and 3.8, and is tested on 3.8. The minimum is tmux 3.2; releases before 3.8 are not tested. Raising the minimum gets a changelog entry.
+- Terminal: the default keys are Meta (Alt) chords with no prefix, so the terminal has to send Meta; on macOS, set Option to act as Meta. The `movepane` keys assume a US keyboard layout.
+- tmux configuration: `base-index` and `pane-base-index` can be 0 or 1.
+- Releases: `main` is the release channel, and every change on it passes `make test`. Versions are tagged, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each, including every change to a default key, option name or install path. To stay on a version, pin its tag with TPM, for example `set -g @plugin 'saysjonathan/dwm.tmux#0.3.0'`. TPM reads the tag only when it installs the plugin, so remove an existing copy first.
+- Issues and pull requests are welcome; replies may take a while. A pull request should make one change and pass `make test`, which runs its own tmux server and leaves your sessions alone.
 
 ## Installation
 ### Via TPM (recommended)
