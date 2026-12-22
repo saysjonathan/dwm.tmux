@@ -4,14 +4,36 @@ dwm.tmux
 
 ![](https://raw.githubusercontent.com/saysjonathan/dwm.tmux/master/screenshot.png)
 
-## Support
-dwm.tmux is a personal tool, shared as is and maintained as time allows.
+Similar to dwm, panes are managed in tiled and monocle layouts. In tiled layout, panes are managed in a Main and stacking area. The Main area on the left contains one pane, and the stacking area on the right contains all other panes:
 
-- tmux: it aims to work on the two latest tmux releases, currently 3.7 and 3.8, and is tested on 3.8. The minimum is tmux 3.2; releases before 3.8 are not tested. Raising the minimum gets a changelog entry.
-- Terminal: the default keys are Meta (Alt) chords with no prefix, so the terminal has to send Meta; on macOS, set Option to act as Meta. The `movepane` keys assume a US keyboard layout.
-- tmux configuration: `base-index` and `pane-base-index` can be 0 or 1.
-- Releases: `main` is the release channel, and every change on it passes `make test`. Versions are tagged, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each, including every change to a default key, option name or install path. To stay on a version, pin its tag with TPM, for example `set -g @plugin 'saysjonathan/dwm.tmux#0.3.0'`. TPM reads the tag only when it installs the plugin, so remove an existing copy first.
-- Issues and pull requests are welcome; replies may take a while. A pull request should make one change and pass `make test`, which runs its own tmux server and leaves your sessions alone.
+```
+ ====================================
+|                 |        S1        |
+|                 |==================
+|      M(0)       |        S2        |
+|                 |==================
+|                 |        S3        |
+ ====================================
+```
+
+The Main pane is always the first pane (0, or 1 with `pane-base-index 1`), while the stack of panes is numbered sequentially in ascending order. New panes are placed in the Main area, pushing the rest down the stack. In monocle layout, the focused pane is maximised to fill the window.
+
+Unlike tmux's `main-vertical` layout, the layout is reapplied after every dwm.tmux command and whenever a pane exits.
+
+All keybindings use Meta (Alt, or Option on macOS) without the tmux prefix. Your terminal must send Meta for them to work. On macOS, set Option to act as Meta in your terminal's settings.
+
+## Support
+dwm.tmux is a personal project. It should work on the last couple of tmux releases (currently 3.7 and 3.8), but is only tested on 3.8. tmux >= 3.2 is required. `base-index` and `pane-base-index` can be 0 or 1.
+
+`main` is the release channel. Versions are tagged and changes are listed in [CHANGELOG.md](CHANGELOG.md), including any change to keybindings, options or the required tmux version. To pin a version with TPM, add the tag to the plugin name:
+
+```sh
+set -g @plugin 'saysjonathan/dwm.tmux#0.3.0'
+```
+
+TPM only reads the tag on install, so remove `~/.tmux/plugins/dwm.tmux` first.
+
+Issues and pull requests are welcome. Pull requests should make one change and pass `make test`.
 
 ## Installation
 ### Via TPM (recommended)
@@ -52,7 +74,7 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `newpane` `Meta-n` Create a new pane and place it in the Main pane
 - `newpanecurdir` `Meta-w` Create a new pane starting in the same directory and place it in the Main pane
 - `killpane` `Meta-c` Close the current pane. If the pane is in the Main pane, close the pane and promote the first pane in the stack to the Main pane
-- `movepane[0-9]` `Meta-Shift-[0-9]` Move the current pane to the specified window. The keys are the shifted digits of a US layout (`Meta-)`, `Meta-!`, `Meta-@` … `Meta-(`); on other layouts, rebind them
+- `movepane[0-9]` `Meta-Shift-[0-9]` Move the current pane to the specified window (shifted digits on a US keyboard)
 - `nextpane` `Meta-j` Select the next pane (clockwise); swaps fullscreen pane in monocle mode
 - `prevpane` `Meta-k` Select the previous pane (counterclockwise); swaps fullscreen pane in monocle mode
 - `stackdown` `Meta-J` Move focused pane down the stack
@@ -61,44 +83,44 @@ echo 'source-file /usr/local/lib/dwm.tmux' >> $HOME/.tmux.conf
 - `rotatecw` `Meta->` Rotate panes clockwise
 - `tile` `Meta-t` Return to tiled layout, exiting monocle if active
 - `monocle` `Meta-Space` Toggle monocle mode (fullscreen current pane)
-- `zoom` `Meta-Enter` Move the focused pane to the Main pane, shifting the others down the stack. If the Main pane is focused, promote the top of the stack
+- `zoom` `Meta-Enter` Move the focused pane to the Main pane, pushing the rest down the stack. If the Main pane is focused, promote the first pane in the stack
 - `decmfact` `Meta-h` Decrease the main pane space factor
 - `incmfact` `Meta-l` Increase the main pane space factor
 - `window[0-9]` `Meta-[0-9]` Select the target window by ID
-- `newwindow` `Meta-N` Create a new window starting in the same directory as the current pane. The window gets an empty name, which also turns off `automatic-rename` for it
-- `killwindow` `Meta-X` Delete the current active window and renumber the remaining windows to close the gap. Windows closed any other way (a shell exiting, tmux's own `kill-window`) keep their numbers; set tmux's `renumber-windows on` to renumber those too
+- `newwindow` `Meta-N` Create a new window with no name, starting in the same directory as the current pane (disables `automatic-rename`)
+- `killwindow` `Meta-X` Delete the current active window and renumber the remaining windows. Set `renumber-windows on` to also renumber windows closed outside of dwm.tmux
 - `popupcurdir` `Meta-p` Display a floating pane popup in the current pane's directory
 - `incpfact` `Meta-.` Increase the size of the focused pane in the stack, relative to the other panes
 - `decpfact` `Meta-,` Decrease the size of the focused pane in the stack, relative to the other panes
 - `resetpfact` `Meta-=` Reset the pfact of the focused pane
 
-Additional keybindings for tmux's own commands are also included:
+Additional keybindings are also included:
 - `Meta-{` Previous window
 - `Meta-}` Next window
 - ``Meta-` `` Last window
 - `Meta-b` Toggle the status line
 
-The following command aliases have no default keybinding; with `@dwm-keys` set to `all`, the first two get the key shown:
+The following command aliases have no default keybinding. Setting `@dwm-keys` to `all` binds the first two:
 
-- `newpaneaside` `Meta-a` Create a new pane at the bottom of the stack, leaving the Main pane in place
-- `reorderwindows` `Meta-R` Renumber windows sequentially, closing gaps in window indices
+- `newpaneaside` `Meta-a` Create a new pane at the bottom of the stack
+- `reorderwindows` `Meta-R` Renumber windows sequentially
 - `layout` Reapply the layout to the current window
-- `float` Older name for `monocle`, kept for compatibility
+- `float` Alias for `monocle`, kept for backwards compatibility
 
 Also defined are options to tweak behavior:
 
-- `@mfact` Window option: size of the main pane as a percentage of the window width, default `50`
-- `@killlast` If value is greater than `0`, kill pane even if it is the last pane in a window. The `killlast` environment variable of earlier versions is still read when `@killlast` is unset
-- `@monocle` Window option tracking the layout mode; 0 for tile, 1 for monocle. Set automatically but can be read to inspect current state, for example in a status line: `#{?#{@monocle},[M],[]=}`
-- `@pfact` Pane option, stack size factor on a scale of 1-9, with a window-global default of `5`. Higher values give the pane more relative height in the stack. It has no visible effect while the stack holds a single pane, or on the Main pane until that pane moves into the stack
-- `@popup-width`, `@popup-height` Size of the `popupcurdir` popup, in columns/rows or as a percentage, default `80%`
-- `@popup-x`, `@popup-y` Position of the `popupcurdir` popup, default `C` (centred). Accepts the values `display-popup` takes for `-x` and `-y`
-- `@dwm-keys` Which keys the plugin binds: unset or `default` for the keys above, `all` to also bind the commands without a default key, `none` for no keys at all (the commands stay available to bind yourself). It is read when the plugin loads, so set it before the TPM line or the `source-file` line. Reloading the configuration adds keys but does not remove keys already bound: after switching to `default` or `none`, restart tmux or unbind them
+- `@mfact` Main pane space factor, the size of the Main pane as a percentage of the window width. Default `50`, set per window
+- `@killlast` If value is greater than `0`, kill pane even if it is the last pane in a window. Falls back to the `killlast` environment variable from earlier versions
+- `@monocle` Tracks active layout mode; 0 for tile, 1 for monocle. Set automatically but can be read to inspect current state. Use `#{?#{@monocle},[M],[]=}` to show dwm's layout symbol in the status line
+- `@pfact` Per-pane stack size factor, scale 1-9, default 5. Higher values give the pane more relative height in the stack. Has no effect on the Main pane or a stack of one
+- `@popup-width`, `@popup-height` Size of the `popupcurdir` popup in columns/rows or a percentage, default `80%`
+- `@popup-x`, `@popup-y` Position of the `popupcurdir` popup, default `C` (centred). Takes the same values as `display-popup -x` and `-y`
+- `@dwm-keys` Keybindings to set: `default`, `all` (also bind `newpaneaside` and `reorderwindows`) or `none`. Must be set before dwm.tmux is loaded. Removing keybindings needs a tmux restart
 
 ### Customizations
-Keybindings and default values can be set in a configuration file. When using TPM, keybindings must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`; options can be set before or after it, except `@dwm-keys`, which has to come before it.
+Keybindings and default values can be set in a configuration file. When using TPM, keybindings must be set after the `run '~/.tmux/plugins/tpm/tpm'` line in `~/.tmux.conf`. Options can go before or after it, except `@dwm-keys`, which must go before.
 
-The default keys follow dwm itself. Commands that come from dwm patches get a command alias and no default key; `set -g @dwm-keys all` binds them too.
+The default keybindings follow dwm. Commands from dwm patches have no default keybinding unless `@dwm-keys` is set to `all`.
 
 Examples:
 
@@ -112,20 +134,8 @@ bind -n M-q killpane
 bind -n M-w newpanecurdir
 ```
 
-The default bindings are in tmux's root table and take no prefix, so programs running in a pane never receive those keys. Several are also readline and Emacs bindings, among them `Meta-b`, `Meta-.`, `Meta-c`, `Meta-l`, `Meta-t`, `Meta-<`, `Meta->` and `Meta-0`–`Meta-9`. To hand a key back, unbind it after the plugin loads, for example `unbind -n M-b`.
-
-## Details
-
-Similar to dwm, windows are always organized as follows:
+Keybindings are set in the root table, so they take precedence over programs running in a pane. Some overlap with readline and Emacs (`Meta-b`, `Meta-.`, `Meta-c`, `Meta-l`, `Meta-t`, `Meta-<`, `Meta->`, `Meta-0`–`Meta-9`). To free one up, unbind it after dwm.tmux is loaded:
 
 ```
- ====================================
-|                 |        S1        |
-|                 |==================
-|      M(0)       |        S2        |
-|                 |==================
-|                 |        S3        |
- ====================================
+unbind -n M-b
 ```
-
-A large Main pane is placed on the left side of the screen while a stack of smaller panes is placed on the right. The Main pane is always the first pane (0, or 1 with `pane-base-index 1`), while the stack of panes is numbered sequentially in ascending order.
